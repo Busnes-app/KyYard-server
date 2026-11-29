@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refresh shared browser assets and the shipped web bundle to ky-ui `0.13.0`.
+  No configuration or data migration is required.
+
 - **PostgreSQL 17 to 18: a return to 18 after a rollback is refused, not silent.** The
   vendored move script is the Ky kit v4. After a rollback that started 17 again, the next `up`
   with the PostgreSQL overlay no longer starts the older 18 cluster, which lacks what 17 wrote.
