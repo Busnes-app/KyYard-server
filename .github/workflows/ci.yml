@@ -156,7 +156,7 @@ jobs:
   # regressions that moved to smoke, are.
   go:
     name: Go build, vet & tests (SQLite)
-    needs: [go-default, go-strong-key, smoke]
+    needs: [go-default, go-strong-key, smoke, postgres, web, browser, security, postgres-upgrade, docker]
     if: (always()) && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
