@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The image is distroless** (`gcr.io/distroless/static-debian12`, 101 MB, from 109 MB). It
+  has no shell, `cat`, `stat`, `apk` or `su-exec`. The entrypoint `/app/docker-entrypoint.sh` is
+  now a static Go program (`cmd/entrypoint`) that does what the shell script did: as root it
+  hands `/data` and `KY_BACKUP_DIR` to `kyyard`, adds the mounted Docker socket's gid to its
+  groups and runs the server as `kyyard`, or keeps root with the same `kyyard: running as root`
+  warning; under `--user` it just runs the server. **Upgrade:** `docker exec … sh` and
+  `docker compose exec kyyard cat …` no longer work; read the first-run password with
+  `docker compose cp kyyard:/data/initial-admin-password - | tar -xO`. The uid (10001), the
+  image's default user (root), entrypoint path, `/data` volume, port, environment, health check
+  and the agent's `--entrypoint /app/kyyard-agent` are unchanged, and existing data opens as
+  before. The image adds the base image's `SSL_CERT_FILE` (the same CA bundle path). The
+  Compose files need no change.
+
 - Refresh shared browser assets and the shipped web bundle to ky-ui `0.13.0`.
   No configuration or data migration is required.
 

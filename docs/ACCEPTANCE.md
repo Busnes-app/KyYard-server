@@ -199,7 +199,7 @@ are as the UI shows them. Header navigation is Containers, Endpoints, Settings.
 
 - `docker compose up -d`; `docker compose logs kyyard` names the file on the line
   `[SECURITY] Initial bootstrap: created admin account; its temporary password is in /data/initial-admin-password`.
-  Read it with `docker compose exec kyyard cat /data/initial-admin-password`.
+  Read it with `docker compose cp kyyard:/data/initial-admin-password - | tar -xO`.
 - Sign in as `admin`. The next screen is "Change your password": Current password, New
   password, Confirm new password, Change password (the 12-character minimum is stated in the
   paragraph above the fields). Sign in again.

@@ -46,7 +46,9 @@ root and logs `kyyard: running as root`. Fix the cause (make the PostgreSQL CA f
 example mode 0644) and recreate the container to drop root. `docker run --user` skips the
 entrypoint's root steps; that user then needs the data directory and the socket itself.
 Run in-container CLI commands as the server user: `docker compose exec --user kyyard kyyard
-/app/kyyard-server <command>`.
+/app/kyyard-server <command>`. The image is distroless and has no shell, `cat` or `stat`; copy a
+file out with `docker compose cp kyyard:<path> - | tar -xO`. The entrypoint
+(`/app/docker-entrypoint.sh`) is a static Go program (`cmd/entrypoint`).
 
 The local endpoint is initialized once. Revocation remains effective across restarts and
 environment deletion; startup never restores revoked authority. Its identity derives from

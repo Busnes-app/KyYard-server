@@ -5,6 +5,9 @@ Usage: python3 scripts/agent-install-test.py kyyard:ci
 Creates uniquely named containers/volumes and removes only those fixtures.
 """
 import http.cookiejar
+import io
+import os
+import tarfile
 import ssl
 import tempfile
 from pathlib import Path
@@ -98,7 +101,10 @@ try:
     proxy_ip = docker("inspect", "--format", '{{(index .NetworkSettings.Networks "bridge").IPAddress}}', proxy_name)
     base = "https://127.0.0.1:" + docker("port", proxy_name, "443/tcp").rsplit(":", 1)[1]
     server_id = start_server()
-    password = docker("exec", server, "cat", "/data/initial-admin-password").strip()
+    # The image has no shell or cat: copy the file out (docker cp writes a tar stream).
+    copied = subprocess.run(["docker", "cp", server + ":/data/initial-admin-password", "-"], check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(copied)) as tar:
+        password = tar.extractfile("initial-admin-password").read().decode().strip()
     api("/api/auth/login", {"username": "admin", "password": password})
     replacement = "InstallTestNewPassword123!"
     api("/api/auth/change-password", {"current_password": password, "new_password": replacement})
@@ -112,7 +118,8 @@ try:
 
     first_local = wait_for(local_inventory, "automatic local container inventory without enrollment")
     # Reached through the socket's group, not as root.
-    assert docker("exec", server, "stat", "-c", "%u", "/proc/1") == "10001", "server is not running as kyyard"
+    pid = docker("inspect", "--format", "{{.State.Pid}}", server)
+    assert os.stat("/proc/" + pid).st_uid == 10001, "server is not running as kyyard"
     assert len(api(org + "/endpoints")) == 1
     assert api(local_ep)["state"] == "active"
     docker("restart", server)

@@ -3,7 +3,10 @@
 # Stage 1: Go binaries. The frontend is the committed web/dist that CI rebuilds and checks
 # against source, embedded as is, so the image ships exactly the checked bytes. The tag must
 # match go.mod's toolchain line (CI checks); only what the build reads enters this stage.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend-builder
+# Builders run on the build host and cross-compile, so an arm64 image needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend-builder
+ARG TARGETOS=linux TARGETARCH
+ENV GOOS=$TARGETOS GOARCH=$TARGETARCH
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -16,24 +19,36 @@ COPY web/dist/ web/dist/
 # -trimpath keeps the build directory out of both binaries, so the same commit, Go version and
 # VERSION give the same bytes wherever they are built (docs/VERIFYING-RELEASES.md).
 ARG VERSION=
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
+RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X github.com/Busnes-app/kyyard-server/internal/appversion.release=${VERSION}" -o kyyard-server ./cmd/server \
- && CGO_ENABLED=0 GOOS=linux go build -trimpath \
-    -ldflags="-s -w -X github.com/Busnes-app/kyyard-server/internal/appversion.release=${VERSION}" -o kyyard-agent ./cmd/agent
+ && CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/Busnes-app/kyyard-server/internal/appversion.release=${VERSION}" -o kyyard-agent ./cmd/agent \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o docker-entrypoint ./cmd/entrypoint
 
-# Stage 2: Minimal Production Container
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-# No USER: the entrypoint starts as root only to hand /data and the Docker socket's group to
-# kyyard (uid 10001), then runs the server as kyyard. /app stays root-owned.
-RUN apk --no-cache add ca-certificates tzdata su-exec \
- && addgroup -g 10001 -S kyyard \
- && adduser -u 10001 -S -G kyyard -H -h /nonexistent kyyard
-WORKDIR /app
-COPY --from=backend-builder /app/kyyard-server /app/kyyard-agent /app/
-COPY --chmod=0755 scripts/docker-entrypoint.sh /app/docker-entrypoint.sh
+# What the runtime image needs and has no shell to make: /data/backups and a kyyard entry in
+# the base image's passwd and group files (docker exec --user kyyard, su-exec's HOME).
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS dirs
+COPY --from=gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab /etc/passwd /etc/group /out/etc/
+RUN mkdir -p /out/data/backups \
+ && echo 'kyyard:x:10001:10001::/nonexistent:/sbin/nologin' >> /out/etc/passwd \
+ && echo 'kyyard:x:10001:kyyard' >> /out/etc/group
+
+# Stage 2: Minimal Production Container. Distroless static: CA certificates, tzdata, no shell.
+# The server runs no external program.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+# Before WORKDIR, which would otherwise make /app as the base image's nonroot user.
+USER 0:0
+COPY --from=dirs /out/etc/passwd /out/etc/group /etc/
 # /data/backups holds sealed local capsules inside the data volume; KY_BACKUP_DIR is set by the
 # operator (compose does), so an image run bare keeps no local copies.
-RUN mkdir -p /data/backups && chown -R kyyard:kyyard /data
+COPY --from=dirs --chown=10001:10001 /out/data /data
+WORKDIR /app
+COPY --from=backend-builder /app/kyyard-server /app/kyyard-agent /app/
+# The entrypoint (cmd/entrypoint) keeps the script's path. It starts as root only to hand /data
+# and the Docker socket's group to kyyard (uid 10001), then runs the server as kyyard. /app
+# stays root-owned. USER 0:0 above is the old image's default user: the agent and docker exec
+# run as root, as before.
+COPY --from=backend-builder /app/docker-entrypoint /app/docker-entrypoint.sh
 
 ENV KY_PORT=9273
 ENV KY_HOST=0.0.0.0

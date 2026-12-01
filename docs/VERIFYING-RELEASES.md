@@ -79,9 +79,9 @@ sha256sum kyyard-*-from-source kyyard-*-from-image
 
 Each `-from-source` hash must match its `-from-image` partner. This works because the image embeds
 the committed `web/dist` as is, and CI fails any commit whose `web/dist` differs from a fresh
-`npm run build`. The image layers around the binaries (Alpine, CA certificates, time zones,
-`su-exec`, the entrypoint script) are not rebuilt bit for bit; the binaries are what you are
-checking.
+`npm run build`. The image layers around the binaries (the distroless base with CA certificates and
+time zones, the passwd and group files, the `cmd/entrypoint` binary at `/app/docker-entrypoint.sh`)
+are not rebuilt bit for bit; the server and agent binaries are what you are checking.
 
 `-buildvcs=false` is needed only because a clone has a `.git` directory; the image build context
 excludes `.git`, so Go stamps nothing there.
