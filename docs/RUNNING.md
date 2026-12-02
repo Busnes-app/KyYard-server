@@ -14,7 +14,7 @@ docker compose logs kyyard
 ```
 
 Open **http://localhost:9273** on the Docker host. Sign in as `admin` with the temporary
-password from `docker compose exec kyyard cat /data/initial-admin-password` and replace it;
+password from `docker compose cp kyyard:/data/initial-admin-password - | tar -xO` and replace it;
 the file is deleted when you do. **Containers** shows **Local Docker** automatically; no enrollment command or fingerprint approval is needed for this host. The HTTP port is published on loopback only.
 `docker compose ps` reports health; `docker compose exec kyyard /app/kyyard-server healthcheck`
 checks readiness. Restarting preserves accounts, sessions and keys. Do not use `down -v`

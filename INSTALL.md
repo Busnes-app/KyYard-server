@@ -38,7 +38,7 @@ chmod 600 .env
 docker compose config --quiet
 docker compose pull
 docker compose up -d
-docker compose exec kyyard cat /data/initial-admin-password
+docker compose cp kyyard:/data/initial-admin-password - | tar -xO
 docker compose exec kyyard /app/kyyard-server healthcheck
 ```
 

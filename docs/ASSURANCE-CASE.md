@@ -121,7 +121,7 @@ socket, and a malicious platform administrator.
   no per-account limit on password guesses, so an attacker with many addresses is slowed only by
   the CAPTCHA and Argon2id.
 - If the entrypoint cannot hand `/data` or the socket to uid 10001, the server keeps running as
-  root and logs a warning (`scripts/docker-entrypoint.sh`).
+  root and logs a warning (`cmd/entrypoint`, tested by `scripts/entrypoint-test.sh`).
 - Two live instances restored from one backup share an instance identity; the restore runbook
   requires the source to be stopped ([threat-model.md](threat-model.md)).
 - Rows marked *planned* in the threat model have no test yet.

@@ -83,7 +83,11 @@ jobs:
       - name: Dockerfile Go matches the go.mod toolchain
         run: |
           want="$(go mod edit -json | jq -r .Toolchain)"
-          grep -qE "^FROM golang:${want#go}-alpine@sha256:" Dockerfile || { echo "Dockerfile must build FROM golang:${want#go}-alpine@<digest>"; exit 1; }
+          # Every Go builder stage, not just the first.
+          froms="$(grep -E '^FROM .*golang:' Dockerfile)"
+          if [ -z "$froms" ] || printf '%s\n' "$froms" | grep -vqE "^FROM --platform=\\\$BUILDPLATFORM golang:${want#go}-alpine@sha256:"; then
+            echo "Dockerfile must build FROM --platform=\$BUILDPLATFORM golang:${want#go}-alpine@<digest>"; exit 1
+          fi
           [ "$(go env GOVERSION)" = "$want" ] || { echo "CI runs $(go env GOVERSION), go.mod says $want"; exit 1; }
 
       - name: gofmt
@@ -393,12 +397,16 @@ jobs:
           curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:18080/
           curl -sf http://127.0.0.1:18080/health/ready | grep -q '"status":"ok"'
           docker exec ky_ci /app/kyyard-server healthcheck
-          # The entrypoint drops root: the server (PID 1) runs as kyyard.
-          [ "$(docker exec ky_ci stat -c %u /proc/1)" = 10001 ]
+          # The entrypoint drops root: the server (PID 1) runs as kyyard. The image has no shell
+          # or stat, so read it from the host.
+          [ "$(stat -c %u "/proc/$(docker inspect -f '{{.State.Pid}}' ky_ci)")" = 10001 ]
           curl -sf -o /dev/null http://127.0.0.1:18080/api/settings
           curl -sf -X POST -H 'Content-Type: application/json' \
             -d '{"username":"admin","password":"CiSmokeAdminPass123!"}' \
             http://127.0.0.1:18080/api/auth/login | grep -q '"authenticated":true'
+
+      - name: Entrypoint drops root, joins the socket's group, or keeps root with a warning
+        run: scripts/entrypoint-test.sh kyyard:ci alpine:3.24
 
       - name: Packaged agent enrolls and discovers containers
         run: python3 scripts/agent-install-test.py kyyard:ci
