@@ -134,6 +134,10 @@ func setupTestServerOpts(t *testing.T, forceSQLite bool, tune func(*config.Confi
 	t.Cleanup(func() { _ = st.Close() })
 
 	srv := api.NewServer(cfg, st)
+	t.Cleanup(func() {
+		srv.BeginShutdown()
+		srv.WaitDetached()
+	})
 	return srv, st, cfg
 }
 

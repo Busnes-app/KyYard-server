@@ -94,11 +94,18 @@ func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
 	if len(latest) != 2 {
 		t.Fatalf("refused frame was stored: %d", len(latest))
 	}
+	// Wait for the rejected socket's handler (including markOffline's store writes) to exit
+	// completely before fillSamples opens a direct SQLite handle to seed the row ceiling.
+	httpSrv.Close()
+	if s.Connected(ag.id) {
+		t.Fatal("agent remained connected after handler exited")
+	}
 	// At the row ceiling a frame is answered with an error frame and the session continues;
 	// a second frame inside the cadence is dropped before the store sees it.
 	fillSamples(t, cfg.Database, ag.id, st.SampleCeiling()-2)
-	waitFor(t, func() bool { return !s.Connected(ag.id) })
-	sock, _ = connect(t, ctx, httpSrv.URL, ag, ag.priv, protocol.Version)
+	httpSrv2 := httptest.NewServer(s)
+	defer httpSrv2.Close()
+	sock, _ = connect(t, ctx, httpSrv2.URL, ag, ag.priv, protocol.Version)
 	writeEnvelope(t, ctx, sock.conn, protocol.TypeMetrics, protocol.Metrics{ObservedAt: time.Now(), Samples: []protocol.Sample{{ContainerID: "c3"}, {ContainerID: "c4"}, {ContainerID: "c5"}}})
 	if e := readEnvelope(t, ctx, sock.conn); e.Type != protocol.TypeError || !strings.Contains(string(e.Payload), "samples_budget_exhausted") {
 		t.Fatalf("ceiling not named: %+v", e)
