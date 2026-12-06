@@ -1264,8 +1264,9 @@ CREATE INDEX idx_application_migrations_destination ON application_migrations(de
 ALTER TABLE deployments ADD COLUMN migration_id TEXT REFERENCES application_migrations(id) ON DELETE SET NULL;
 `
 
-// migrationLockKey is the PostgreSQL session advisory lock serializing migrators. As one
-// bigint it cannot collide with the audit lock's (7345103, table OID) pair.
+// migrationLockKey is the PostgreSQL session advisory lock namespace serializing migrators
+// per schema (keyed with hashtext(current_schema())). Distinct from the audit lock's 7345103
+// namespace so the two can never collide, while separate schemas migrate concurrently.
 const migrationLockKey = 7345104
 
 // Latest returns the highest registered migration version: the schema this binary runs.
@@ -1292,10 +1293,10 @@ func Run(ctx context.Context, db *sql.DB, driver string) error {
 	}
 	defer conn.Close()
 	if driver == "postgres" {
-		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1::int, hashtext(COALESCE(current_schema(), '')))", migrationLockKey); err != nil {
 			return fmt.Errorf("failed to take the migration lock: %w", err)
 		}
-		defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", migrationLockKey)
+		defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1::int, hashtext(COALESCE(current_schema(), '')))", migrationLockKey)
 	}
 
 	// Create schema_migrations table
