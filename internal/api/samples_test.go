@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/Busnes-app/kyyard-server/internal/config"
+	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,7 +34,12 @@ func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_envadmin", Role: store.RoleEnvironmentAdmin, Status: "active"})
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_viewer", Role: store.RoleReadOnly, Status: "active"})
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "b", UserID: "usr_stranger", Role: store.RoleOrganizationAdmin, Status: "active"})
-	httpSrv := httptest.NewServer(s)
+	var handlers sync.WaitGroup
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handlers.Add(1)
+		defer handlers.Done()
+		s.ServeHTTP(w, r)
+	}))
 	defer httpSrv.Close()
 	ag := enrollAgent(t, s, st, admin, "host-m")
 	if w := tenantRequest(s, admin, "POST", "/api/organizations/a/endpoints/"+ag.id+"/approve", `{"fingerprint":"`+ag.fp+`"}`, true); w.Code != 204 {
@@ -96,16 +103,15 @@ func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
 	}
 	// Wait for the rejected socket's handler (including markOffline's store writes) to exit
 	// completely before fillSamples opens a direct SQLite handle to seed the row ceiling.
-	httpSrv.Close()
+	// httptest.Server.Close does not track hijacked WebSocket handlers, so wait on the wrapper.
+	handlers.Wait()
 	if s.Connected(ag.id) {
 		t.Fatal("agent remained connected after handler exited")
 	}
 	// At the row ceiling a frame is answered with an error frame and the session continues;
 	// a second frame inside the cadence is dropped before the store sees it.
 	fillSamples(t, cfg.Database, ag.id, st.SampleCeiling()-2)
-	httpSrv2 := httptest.NewServer(s)
-	defer httpSrv2.Close()
-	sock, _ = connect(t, ctx, httpSrv2.URL, ag, ag.priv, protocol.Version)
+	sock, _ = connect(t, ctx, httpSrv.URL, ag, ag.priv, protocol.Version)
 	writeEnvelope(t, ctx, sock.conn, protocol.TypeMetrics, protocol.Metrics{ObservedAt: time.Now(), Samples: []protocol.Sample{{ContainerID: "c3"}, {ContainerID: "c4"}, {ContainerID: "c5"}}})
 	if e := readEnvelope(t, ctx, sock.conn); e.Type != protocol.TypeError || !strings.Contains(string(e.Payload), "samples_budget_exhausted") {
 		t.Fatalf("ceiling not named: %+v", e)
