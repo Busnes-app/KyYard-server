@@ -16,6 +16,7 @@ import (
 // mid-stream and settle as unknown -- toil an operator has to reconcile by hand, on the normal
 // path, for the feature this package exists to provide. Every bound is a context deadline.
 func TestAPullIsBoundedByItsContextAndNotByTheClient(t *testing.T) {
+	t.Parallel()
 	stream := func(w http.ResponseWriter, lines int, gap time.Duration) {
 		flusher, _ := w.(http.Flusher)
 		for i := 0; i < lines; i++ {
@@ -51,6 +52,7 @@ func TestAPullIsBoundedByItsContextAndNotByTheClient(t *testing.T) {
 // The agent is the last thing between a request body and a root-equivalent socket, so it
 // checks the reference grammar itself rather than trusting the control plane to have done it.
 func TestTheAgentRefusesAReferenceThatIsNotOne(t *testing.T) {
+	t.Parallel()
 	asked := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked++

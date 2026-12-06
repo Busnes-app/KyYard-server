@@ -13,6 +13,7 @@ var (
 )
 
 func TestTrackedReference(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		image, name, repo, tag, pinned string
 		ok                             bool
@@ -35,6 +36,7 @@ func TestTrackedReference(t *testing.T) {
 }
 
 func TestRunningDigest(t *testing.T) {
+	t.Parallel()
 	_, ref, _, _ := api.TrackedReferenceForTest("nginx:1.27")
 	for _, c := range []struct{ id, want string }{
 		{"docker.io/library/nginx@" + digestA, digestA},

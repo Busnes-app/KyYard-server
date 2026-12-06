@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,7 +25,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/agent/client"
 	"github.com/Busnes-app/kyyard-server/internal/api"
 	"github.com/Busnes-app/kyyard-server/internal/auth"
@@ -37,6 +37,7 @@ import (
 )
 
 func TestConnectURLRefusesPlaintextOffLoopback(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{"https://ky.example": "wss://ky.example/api/agent/v1/connect", "http://127.0.0.1:8080": "ws://127.0.0.1:8080/api/agent/v1/connect", "http://localhost:8080/": "ws://localhost:8080/api/agent/v1/connect"} {
 		got, err := client.ConnectURL(in)
 		if err != nil || got != want {
@@ -51,6 +52,7 @@ func TestConnectURLRefusesPlaintextOffLoopback(t *testing.T) {
 }
 
 func TestIdentityIsPrivateAndAtomic(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "identity")
 	if id, err := client.LoadIdentity(dir); id != nil || err != nil {
 		t.Fatalf("fresh dir: %v %v", id, err)
@@ -74,35 +76,86 @@ func TestIdentityIsPrivateAndAtomic(t *testing.T) {
 	}
 }
 
-// The whole agent path against a real server: enroll from a token, wait as pending, get
-// approved, become active through inventory, and stop on revocation.
-func TestAgentEnrollsConnectsAndStopsOnRevocation(t *testing.T) {
-	t.Setenv("KY_DATA_DIR", t.TempDir())
-	cfg, err := config.LoadFromEnv()
-	if err != nil {
-		t.Fatal(err)
+var clientSQLiteTemplate testdb.SQLiteTemplate
+
+func newClientTestServer(t *testing.T) (*httptest.Server, store.Store, *config.Config, cookies) {
+	t.Helper()
+	randKey := func() []byte {
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
+	dataDir := t.TempDir()
 	dbCfg := testdb.Config(t)
-	dbCfg.DataDir = cfg.Database.DataDir
-	cfg.Database = dbCfg
-	cfg.Captcha.Provider = "none"
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
-	defer cancel()
+	dbCfg.DataDir = dataDir
+	if dbCfg.Driver == "sqlite" {
+		clientSQLiteTemplate.Copy(t, dbCfg.DSN, func(dsn string) error {
+			st, err := store.Open(context.Background(), config.DatabaseConfig{Driver: "sqlite", DSN: dsn})
+			if err != nil {
+				return err
+			}
+			return st.Close()
+		})
+	}
+	cfg := &config.Config{
+		Server: config.ServerConfig{
+			Host:         "127.0.0.1",
+			Port:         config.DefaultPort,
+			AppURL:       fmt.Sprintf("http://localhost:%d", config.DefaultPort),
+			AppName:      config.DefaultAppName,
+			ReadTimeout:  15 * time.Second,
+			WriteTimeout: 15 * time.Second,
+		},
+		Database: dbCfg,
+		Security: config.SecurityConfig{
+			SessionSecret: hex.EncodeToString(randKey()),
+			EncryptionKey: randKey(),
+			InstanceKey:   randKey(),
+			SessionTTL:    7 * 24 * time.Hour,
+		},
+		Backup:  config.BackupConfig{Keep: 7, DepositInterval: 24 * time.Hour},
+		Captcha: config.CaptchaConfig{Provider: "none", DifficultyPoW: config.DefaultPoWDifficulty},
+	}
+	ctx := context.Background()
 	st, err := store.Open(ctx, cfg.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
-	srv := api.NewServer(cfg, st)
-	httpSrv := httptest.NewServer(srv)
-	defer httpSrv.Close()
+	t.Cleanup(func() { _ = st.Close() })
+	httpSrv := httptest.NewServer(api.NewServer(cfg, st))
+	t.Cleanup(httpSrv.Close)
 	ts := st.Tenancy()
 	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
 	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
-	hash, _ := password.Hash("SuperSecretPass123!")
-	_ = st.Users().CreateUser(ctx, &store.User{ID: "usr_admin", Username: "admin", PasswordHash: hash, Role: "user", Status: "active", SSOProvider: "local"})
+	user := &store.User{ID: "usr_admin", Username: "admin", PasswordHash: "test-hash", Role: "user", Status: "active", SSOProvider: "local"}
+	_ = st.Users().CreateUser(ctx, user)
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_admin", Role: store.RoleOrganizationAdmin, Status: "active"})
-	jar := login(t, httpSrv.URL, "admin", "SuperSecretPass123!")
+	w := httptest.NewRecorder()
+	if _, _, err := auth.NewSessionManager(st, cfg.Security).IssueSession(ctx, w, httptest.NewRequest("POST", "/api/auth/login", nil), user); err != nil {
+		t.Fatalf("issue session: %v", err)
+	}
+	var jar cookies
+	for _, ck := range w.Result().Cookies() {
+		switch ck.Name {
+		case auth.SessionCookieName:
+			jar.session = ck.Value
+		case auth.CSRFCookieName:
+			jar.csrf = ck.Value
+		}
+	}
+	return httpSrv, st, cfg, jar
+}
+
+// The whole agent path against a real server: enroll from a token, wait as pending, get
+// approved, become active through inventory, and stop on revocation.
+func TestAgentEnrollsConnectsAndStopsOnRevocation(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	httpSrv, st, _, jar := newClientTestServer(t)
+	ts := st.Tenancy()
 	minted := post(t, httpSrv.URL+"/api/organizations/a/environments/env-a/enrollment-tokens", jar, `{"runtime":"docker"}`)
 	var tok struct{ Token string }
 	_ = json.Unmarshal(minted, &tok)
@@ -172,24 +225,6 @@ func TestAgentEnrollsConnectsAndStopsOnRevocation(t *testing.T) {
 
 type cookies struct{ session, csrf string }
 
-func login(t *testing.T, base, user, pass string) cookies {
-	t.Helper()
-	resp, err := http.Post(base+"/api/auth/login", "application/json", strings.NewReader(`{"username":"`+user+`","password":"`+pass+`"}`))
-	if err != nil || resp.StatusCode != 200 {
-		t.Fatalf("login: %v %v", err, resp)
-	}
-	var c cookies
-	for _, ck := range resp.Cookies() {
-		switch ck.Name {
-		case auth.SessionCookieName:
-			c.session = ck.Value
-		case auth.CSRFCookieName:
-			c.csrf = ck.Value
-		}
-	}
-	return c
-}
-
 func post(t *testing.T, url string, c cookies, body string) []byte {
 	t.Helper()
 	req, _ := http.NewRequest("POST", url, strings.NewReader(body))
@@ -234,6 +269,7 @@ func waitState(t *testing.T, ctx context.Context, ts store.TenancyStore, id, wan
 
 // Enrollment never sends the token in the clear off loopback.
 func TestEnrollRefusesPlaintextOffLoopback(t *testing.T) {
+	t.Parallel()
 	requests := 0
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests++; w.WriteHeader(401) }))
 	defer stub.Close()
@@ -253,6 +289,7 @@ func TestEnrollRefusesPlaintextOffLoopback(t *testing.T) {
 
 // A control plane that accepts and then goes silent must not wedge the agent.
 func TestAgentReconnectsWhenTheControlPlaneGoesSilent(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(nil)
 	dials := make(chan int, 8)
 	n := 0
@@ -297,6 +334,7 @@ func TestAgentReconnectsWhenTheControlPlaneGoesSilent(t *testing.T) {
 // server that sends no instance signature (an older server, told to upgrade) or one made by
 // another key.
 func TestAgentRefusesAServerThatDoesNotProveItsIdentity(t *testing.T) {
+	t.Parallel()
 	_, other, _ := ed25519.GenerateKey(nil)
 	for name, tc := range map[string]struct {
 		challenge func(nonce []byte, host string) protocol.Challenge
@@ -358,6 +396,7 @@ func TestAgentRefusesAServerThatDoesNotProveItsIdentity(t *testing.T) {
 // A party with a trusted certificate but not the instance key replays a challenge recorded from
 // an earlier handshake for the same host: the agent must not sign or run anything for it.
 func TestAgentRefusesAReplayedServerProof(t *testing.T) {
+	t.Parallel()
 	recorded := make(chan []byte, 1)
 	var dials atomic.Int32
 	answered := make(chan bool, 8)
@@ -437,32 +476,11 @@ func (b *lockedBuffer) String() string {
 // Rotation end to end: the agent offers a key, keeps authenticating with the old one until the
 // operator acknowledges, then switches and the old key is dead.
 func TestAgentRotatesKeyOnlyAfterAcknowledgement(t *testing.T) {
-	t.Setenv("KY_DATA_DIR", t.TempDir())
-	cfg, err := config.LoadFromEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dbCfg := testdb.Config(t)
-	dbCfg.DataDir = cfg.Database.DataDir
-	cfg.Database = dbCfg
-	cfg.Captcha.Provider = "none"
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	srv := api.NewServer(cfg, st)
-	httpSrv := httptest.NewServer(srv)
-	defer httpSrv.Close()
+	httpSrv, st, _, jar := newClientTestServer(t)
 	ts := st.Tenancy()
-	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
-	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
-	hash, _ := password.Hash("SuperSecretPass123!")
-	_ = st.Users().CreateUser(ctx, &store.User{ID: "usr_admin", Username: "admin", PasswordHash: hash, Role: "user", Status: "active", SSOProvider: "local"})
-	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_admin", Role: store.RoleOrganizationAdmin, Status: "active"})
-	jar := login(t, httpSrv.URL, "admin", "SuperSecretPass123!")
 	minted := post(t, httpSrv.URL+"/api/organizations/a/environments/env-a/enrollment-tokens", jar, `{"runtime":"docker"}`)
 	var tok struct{ Token string }
 	_ = json.Unmarshal(minted, &tok)
@@ -529,12 +547,16 @@ func TestAgentRotatesKeyOnlyAfterAcknowledgement(t *testing.T) {
 }
 
 // Setup shared by the rotation-hardening tests: a real server, an approved agent identity.
-// testDB is the database the approved agent's server uses; tests reach it directly to move
-// timestamps, which is not a product path.
-var testDB config.DatabaseConfig
+// testDBs tracks each test's database so parallel tests reach their own store to move timestamps.
+var testDBs sync.Map
 
 func backdatePendingKey(t *testing.T, fingerprint string, createdAt time.Time) {
 	t.Helper()
+	v, ok := testDBs.Load(t)
+	if !ok {
+		t.Fatal("backdatePendingKey called without approvedAgent")
+	}
+	testDB := v.(config.DatabaseConfig)
 	driver := testDB.Driver
 	if driver == "postgres" {
 		driver = "pgx"
@@ -553,45 +575,36 @@ func backdatePendingKey(t *testing.T, fingerprint string, createdAt time.Time) {
 	}
 }
 
-// fakeInstance signs a stub server's challenges; serverInstance is approvedAgent's real one, so
-// a stub can stand in for that server to an identity enrolled with it.
+// fakeInstance signs a stub server's challenges; serverInstances maps each test to
+// approvedAgent's real instance key so a stub can stand in for that server in parallel tests.
 var (
 	fakeInstance            = ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
 	fakeInstanceFingerprint = protocol.Fingerprint(fakeInstance.Public().(ed25519.PublicKey))
-	serverInstance          []byte
+	serverInstances         sync.Map
 )
+
+func serverInstanceOf(t *testing.T) []byte {
+	t.Helper()
+	v, ok := serverInstances.Load(t)
+	if !ok {
+		t.Fatal("serverInstanceOf called without approvedAgent")
+	}
+	return v.([]byte)
+}
 
 func approvedAgent(t *testing.T) (*httptest.Server, store.Store, cookies, *client.Identity, string) {
 	t.Helper()
-	t.Setenv("KY_DATA_DIR", t.TempDir())
-	cfg, err := config.LoadFromEnv()
+	httpSrv, st, cfg, jar := newClientTestServer(t)
+	testDBs.Store(t, cfg.Database)
+	t.Cleanup(func() { testDBs.Delete(t) })
+	_, instKey, err := protocol.DeriveInstanceHybridKey(cfg.Security.InstanceKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dbCfg := testdb.Config(t)
-	testDB = dbCfg
-	dbCfg.DataDir = cfg.Database.DataDir
-	cfg.Database = dbCfg
-	cfg.Captcha.Provider = "none"
+	serverInstances.Store(t, instKey)
+	t.Cleanup(func() { serverInstances.Delete(t) })
 	ctx := context.Background()
-	st, err := store.Open(ctx, cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	_, serverInstance, err = protocol.DeriveInstanceHybridKey(cfg.Security.InstanceKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	httpSrv := httptest.NewServer(api.NewServer(cfg, st))
-	t.Cleanup(httpSrv.Close)
 	ts := st.Tenancy()
-	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
-	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
-	hash, _ := password.Hash("SuperSecretPass123!")
-	_ = st.Users().CreateUser(ctx, &store.User{ID: "usr_admin", Username: "admin", PasswordHash: hash, Role: "user", Status: "active", SSOProvider: "local"})
-	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_admin", Role: store.RoleOrganizationAdmin, Status: "active"})
-	jar := login(t, httpSrv.URL, "admin", "SuperSecretPass123!")
 	minted := post(t, httpSrv.URL+"/api/organizations/a/environments/env-a/enrollment-tokens", jar, `{"runtime":"docker"}`)
 	var tok struct{ Token string }
 	_ = json.Unmarshal(minted, &tok)
@@ -607,6 +620,7 @@ func approvedAgent(t *testing.T) (*httptest.Server, store.Store, cookies, *clien
 
 // A key that cannot be persisted is never announced.
 func TestRotationIsNotOfferedWhenTheIdentityCannotBePersisted(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, _, id, _ := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -650,6 +664,7 @@ func TestRotationIsNotOfferedWhenTheIdentityCannotBePersisted(t *testing.T) {
 
 // An offer nobody acknowledged expires on the agent too, and a fresh key is offered next.
 func TestExpiredPendingOfferIsReplaced(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, _, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -707,6 +722,7 @@ func TestExpiredPendingOfferIsReplaced(t *testing.T) {
 // The agent may forget an offer before the server does (skewed clock, resumed VM); a late
 // acknowledgement must still promote instead of locking the host out.
 func TestLateAcknowledgementAfterTheAgentForgotTheOffer(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -780,6 +796,7 @@ func TestLateAcknowledgementAfterTheAgentForgotTheOffer(t *testing.T) {
 
 // Metrics ride along with each inventory report and land as samples.
 func TestAgentReportsMetricsWithInventory(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, _, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -816,6 +833,7 @@ func TestAgentReportsMetricsWithInventory(t *testing.T) {
 // A hung runtime must not cost heartbeats or frames: inventory is read off the loop, and an
 // on-demand refresh during the hang merges into the read already running.
 func TestHeartbeatsContinueWhileTheRuntimeHangs(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(nil)
 	beats := make(chan struct{}, 64)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -879,6 +897,7 @@ func TestHeartbeatsContinueWhileTheRuntimeHangs(t *testing.T) {
 
 // A slow runtime must not cost heartbeats: metrics are collected off the loop.
 func TestHeartbeatsContinueWhileMetricsAreSlow(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(nil)
 	beats := make(chan struct{}, 64)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -940,6 +959,7 @@ func TestHeartbeatsContinueWhileMetricsAreSlow(t *testing.T) {
 // identity_revoked is terminal: the server also uses it for a bad signature or a store error,
 // so an agent inside a rotation window must not answer it by discarding its current key.
 func TestRevocationDoesNotSwitchKeys(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -986,6 +1006,7 @@ func TestRevocationDoesNotSwitchKeys(t *testing.T) {
 // the server answers an unknown key exactly as it answers a revoked endpoint, and that is
 // terminal.
 func TestAnUnrecordedOfferDoesNotStrandTheAgent(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -1076,6 +1097,7 @@ func TestAnUnrecordedOfferDoesNotStrandTheAgent(t *testing.T) {
 // The lapsed slot is not a mark of trust: an offer that lapsed without ever being confirmed
 // belongs behind one the server did record, whichever slot each sits in.
 func TestAnUnconfirmedLapsedKeyDoesNotOutrankARecordedOffer(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -1164,6 +1186,7 @@ func TestAnUnconfirmedLapsedKeyDoesNotOutrankARecordedOffer(t *testing.T) {
 // A server fault answers every attempt the way a revocation does. Walking the candidates must
 // cost attempts and nothing else: when the fault clears, the key that works is still on disk.
 func TestAFaultyServerDoesNotConsumeKeyMaterial(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -1206,7 +1229,7 @@ func TestAFaultyServerDoesNotConsumeKeyMaterial(t *testing.T) {
 		}
 		nonce := make([]byte, 32)
 		_, _ = rand.Read(nonce)
-		raw, _ := json.Marshal(protocol.SignChallenge(serverInstance, nonce, agentNonce(r), r.Host))
+		raw, _ := json.Marshal(protocol.SignChallenge(serverInstanceOf(t), nonce, agentNonce(r), r.Host))
 		frame, _ := json.Marshal(protocol.Envelope{V: protocol.Version, Type: protocol.TypeChallenge, Payload: raw})
 		if err := c.Write(r.Context(), websocket.MessageText, frame); err != nil {
 			return
@@ -1280,6 +1303,7 @@ func TestAFaultyServerDoesNotConsumeKeyMaterial(t *testing.T) {
 // survived, every later cycle would sign with the last key the server refused, and the key
 // that works would sit unreachable on disk.
 func TestAnExhaustedWalkReturnsToTheIdentityKey(t *testing.T) {
+	t.Parallel()
 	httpSrv, st, _, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -1330,7 +1354,7 @@ func TestAnExhaustedWalkReturnsToTheIdentityKey(t *testing.T) {
 		}
 		nonce := make([]byte, 32)
 		_, _ = rand.Read(nonce)
-		payload, _ := json.Marshal(protocol.SignChallenge(serverInstance, nonce, agentNonce(r), r.Host))
+		payload, _ := json.Marshal(protocol.SignChallenge(serverInstanceOf(t), nonce, agentNonce(r), r.Host))
 		frame, _ := json.Marshal(protocol.Envelope{V: protocol.Version, Type: protocol.TypeChallenge, Payload: payload})
 		if err := c.Write(r.Context(), websocket.MessageText, frame); err != nil {
 			return
@@ -1394,6 +1418,7 @@ func TestAnExhaustedWalkReturnsToTheIdentityKey(t *testing.T) {
 // runs off the session loop. If it did not, any principal allowed to pull could make an
 // endpoint miss its heartbeats, go offline, and stay unmanageable for as long as the pull ran.
 func TestCommandsDoNotStallTheSession(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(nil)
 	beats := make(chan struct{}, 64)
 	results := make(chan protocol.Result, 16)
@@ -1523,6 +1548,7 @@ func TestCommandsDoNotStallTheSession(t *testing.T) {
 // the long-wait reserve they are refused, and an administrator's stop of another container
 // still runs.
 func TestLongStopsCannotTakeEveryCommandSlot(t *testing.T) {
+	t.Parallel()
 	sockDir, err := os.MkdirTemp("", "ky")
 	if err != nil {
 		t.Fatal(err)
@@ -1680,6 +1706,7 @@ func TestLongStopsCannotTakeEveryCommandSlot(t *testing.T) {
 // per-session ledger would serialise its stale view over the file and erase what the new
 // session recorded, making the agent forget commands it really ran.
 func TestTheInFlightLimitAndLedgerSurviveAReconnect(t *testing.T) {
+	t.Parallel()
 	_, priv, _ := ed25519.GenerateKey(nil)
 	started := make(chan string, 8)
 	release := make(chan struct{})

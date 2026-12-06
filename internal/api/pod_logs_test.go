@@ -42,6 +42,7 @@ func connectCluster(t *testing.T, ctx context.Context, f runtimeFleet, caps ...s
 // The pod route asks the agent for the named pod and container, never a container ID, streams
 // what it answers, and audits the session with the pod it named.
 func TestPodLogsStreamFromTheClusterToTheReader(t *testing.T) {
+	t.Parallel()
 	f := newRuntimeFleet(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -90,6 +91,7 @@ func TestPodLogsStreamFromTheClusterToTheReader(t *testing.T) {
 // Names outside Kubernetes syntax are refused at the boundary; the pod route refuses a Docker
 // endpoint and a cluster agent without pod.logs; a read-only member may not read it.
 func TestPodLogsRefusals(t *testing.T) {
+	t.Parallel()
 	f := newRuntimeFleet(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

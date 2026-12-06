@@ -41,6 +41,7 @@ func lines(t *testing.T, follow bool, chunks ...string) []string {
 // A log is forwarded as the container wrote it. CRLF is one break; two line feeds are two
 // lines, and the blank one between them is part of what the application printed.
 func TestLineBreaksArePreservedExactly(t *testing.T) {
+	t.Parallel()
 	if got := lines(t, false, "a\n\nb\n"); len(got) != 3 || got[0] != "a" || got[1] != "" || got[2] != "b" {
 		t.Fatalf("a blank line was lost: %q", got)
 	}
@@ -62,6 +63,7 @@ func TestLineBreaksArePreservedExactly(t *testing.T) {
 // the markers the reader was promised -- including for a history request, which writes nothing
 // between chunks.
 func TestTheDeadlineIsRefreshedEvenWithNothingToSend(t *testing.T) {
+	t.Parallel()
 	w := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
 	l := newLogWriter(w, false, false, "web")
 	l.head(historyBudget)
@@ -92,6 +94,7 @@ var _ http.ResponseWriter = (*deadlineWriter)(nil)
 // later. The readers attached to the live session must not be told the endpoint disconnected,
 // because it did not.
 func TestAnEvictedSocketLeavesTheSuccessorsReadersAlone(t *testing.T) {
+	t.Parallel()
 	s := &Server{logs: newLogRegistry()}
 	successor := &agentConn{endpointID: "ep1"}
 	if incumbent := s.agents.add(successor); incumbent != nil {
@@ -120,6 +123,7 @@ func TestAnEvictedSocketLeavesTheSuccessorsReadersAlone(t *testing.T) {
 // asserts http.Flusher directly and reaches a write deadline through http.ResponseController;
 // wrapping must not hide either from the writer statusRecorder wraps.
 func TestStatusRecorderStillFlushesAndSetsDeadlinesForALogStream(t *testing.T) {
+	t.Parallel()
 	dw := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
 	rec := &statusRecorder{ResponseWriter: dw, status: http.StatusOK}
 	if _, ok := any(rec).(http.Flusher); !ok {

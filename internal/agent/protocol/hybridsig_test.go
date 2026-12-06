@@ -10,6 +10,7 @@ import (
 )
 
 func TestHybridKeyRoundTripAndValidation(t *testing.T) {
+	t.Parallel()
 	pub, priv, err := GenerateHybridKey()
 	if err != nil {
 		t.Fatalf("GenerateHybridKey: %v", err)
@@ -54,6 +55,7 @@ func TestHybridKeyRoundTripAndValidation(t *testing.T) {
 }
 
 func TestDeriveInstanceHybridKeyDeterministic(t *testing.T) {
+	t.Parallel()
 	seed := make([]byte, ed25519.SeedSize)
 	if _, err := rand.Read(seed); err != nil {
 		t.Fatal(err)
@@ -82,6 +84,7 @@ func TestDeriveInstanceHybridKeyDeterministic(t *testing.T) {
 }
 
 func TestHybridChallengeProofAndNoDowngrade(t *testing.T) {
+	t.Parallel()
 	seed := make([]byte, ed25519.SeedSize)
 	_, _ = rand.Read(seed)
 	_, hybridPriv, err := DeriveInstanceHybridKey(seed)
@@ -126,6 +129,7 @@ func TestHybridChallengeProofAndNoDowngrade(t *testing.T) {
 }
 
 func TestHybridEnrollAuthAndCrossAlgorithmRotation(t *testing.T) {
+	t.Parallel()
 	hPub, hPriv, err := GenerateHybridKey()
 	if err != nil {
 		t.Fatal(err)
@@ -195,6 +199,7 @@ func TestHybridEnrollAuthAndCrossAlgorithmRotation(t *testing.T) {
 }
 
 func TestInstanceFPParamParsing(t *testing.T) {
+	t.Parallel()
 	if fp, err := InstanceFP(url.Values{}); fp != "" || err != nil {
 		t.Fatalf("empty query = (%q, %v), want (\"\", nil)", fp, err)
 	}

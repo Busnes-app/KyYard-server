@@ -9,6 +9,7 @@ import (
 // One automated run per endpoint and two server-wide; a policy never runs twice at once. An
 // application nobody adopted has no endpoint to hold.
 func TestPolicyAdmission(t *testing.T) {
+	t.Parallel()
 	var p policyScheduler
 	if !p.admit("p1", "e1") {
 		t.Fatal("first run refused")
@@ -38,6 +39,7 @@ func TestPolicyAdmission(t *testing.T) {
 
 // A run waits for a registry slot, up to its bound.
 func TestWaitRegistrySlot(t *testing.T) {
+	t.Parallel()
 	s := &Server{registrySlots: make(chan struct{}, registrySlotsTotal)}
 	first, _ := s.takeRegistrySlot("org")
 	second, _ := s.takeRegistrySlot("org")
@@ -59,6 +61,7 @@ func TestWaitRegistrySlot(t *testing.T) {
 
 // A blocked run's detail holds whole codes within the column.
 func TestJoinCodes(t *testing.T) {
+	t.Parallel()
 	if got := joinCodes([]string{"a", "b"}, 255); got != "a,b" {
 		t.Fatal(got)
 	}

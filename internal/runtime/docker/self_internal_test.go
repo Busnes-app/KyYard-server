@@ -6,6 +6,7 @@ import (
 )
 
 func TestOwnContainerIDFromMountinfo(t *testing.T) {
+	t.Parallel()
 	id := strings.Repeat("ab", 32)
 	for name, c := range map[string]struct{ mountinfo, want string }{
 		"docker": {"1 0 0:1 / / rw - overlay overlay rw\n" +

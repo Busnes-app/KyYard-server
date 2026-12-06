@@ -14,6 +14,7 @@ import (
 )
 
 func TestDeploymentPreflightImages(t *testing.T) {
+	t.Parallel()
 	id := "sha256:" + strings.Repeat("a", 64)
 	digest := "nginx@sha256:" + strings.Repeat("b", 64)
 	for _, tc := range []struct {
@@ -55,6 +56,7 @@ func TestDeploymentPreflightImages(t *testing.T) {
 }
 
 func TestDeploymentPreflightReplacementIdentity(t *testing.T) {
+	t.Parallel()
 	containerID := strings.Repeat("c", 64)
 	for _, tc := range []struct {
 		name    string
@@ -83,6 +85,7 @@ func TestDeploymentPreflightReplacementIdentity(t *testing.T) {
 }
 
 func TestDeploymentPreflightPorts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, observedIP, desiredIP, observedProtocol string
 		own, conflict                                 bool
@@ -117,6 +120,7 @@ func TestDeploymentPreflightPorts(t *testing.T) {
 }
 
 func TestApplicationPreflightScopeAndFreshness(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := mappingFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -178,6 +182,7 @@ func TestApplicationPreflightScopeAndFreshness(t *testing.T) {
 // Binds are preserve-only: a definition bind needs the identical mount (source, target and
 // read-only, compared as reported) on the mapped container. Named volumes never block.
 func TestDeploymentPreflightMounts(t *testing.T) {
+	t.Parallel()
 	bind := func(source, target string, ro bool) protocol.Mount {
 		return protocol.Mount{Kind: protocol.MountBind, Source: source, Target: target, ReadOnly: ro}
 	}
@@ -246,6 +251,7 @@ func TestDeploymentPreflightMounts(t *testing.T) {
 // The resolved list names volumes by host name (project prefix unless external); every mount
 // on the container the definition does not list identically is reported, binds also on their own.
 func TestDeploymentPreflightResolvesAndReportsDroppedMounts(t *testing.T) {
+	t.Parallel()
 	kept := protocol.Mount{Kind: protocol.MountBind, Source: "/srv/web", Target: "/srv"}
 	oldBind := protocol.Mount{Kind: protocol.MountBind, Source: "/old", Target: "/old", ReadOnly: true}
 	readOnly := protocol.Mount{Kind: protocol.MountVolume, Source: "shop_data", Target: "/var/lib/data", ReadOnly: true}
@@ -273,6 +279,7 @@ func TestDeploymentPreflightResolvesAndReportsDroppedMounts(t *testing.T) {
 
 // An external volume is mounted, never created: it must be in a complete volume list.
 func TestDeploymentPreflightExternalVolumes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		external  bool
@@ -357,6 +364,7 @@ func volumesSpec() ApplicationSpec {
 // Adoption records each container's mounts from inventory; the plan carries the resolved
 // mounts per service and each named volume once, in first-use order.
 func TestPlanDeploymentCarriesMountsAndVolumes(t *testing.T) {
+	t.Parallel()
 	webBind := protocol.Mount{Kind: protocol.MountBind, Source: "/srv/web", Target: "/srv", ReadOnly: true}
 	st, a, app, m := volumesFixture(t, volumesSpec(), map[string][]protocol.Mount{"web": {webBind, {Kind: protocol.MountBind, Source: "/old", Target: "/old"}}})
 	ctx := context.Background()
@@ -391,6 +399,7 @@ func TestPlanDeploymentCarriesMountsAndVolumes(t *testing.T) {
 }
 
 func TestPlanDeploymentRefusesANewBindMount(t *testing.T) {
+	t.Parallel()
 	st, a, app, m := volumesFixture(t, volumesSpec(), map[string][]protocol.Mount{"web": {{Kind: protocol.MountBind, Source: "/srv/web/", Target: "/srv", ReadOnly: true}}})
 	_, err := st.Tenancy().PlanDeployment(context.Background(), a, app.ID, planRequest(m), nil, imageCheckKey, false)
 	var blocked *PreflightBlockedError
@@ -403,6 +412,7 @@ func TestPlanDeploymentRefusesANewBindMount(t *testing.T) {
 // back, onto another image needs the operator's opt-in and container.configure, checked at
 // preflight, plan and again at apply. A plain local volume needs neither.
 func TestDeployKeepsAHostBindOnlyWithPrivilege(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		mount protocol.Mount
@@ -484,6 +494,7 @@ func testKeepsHostMount(t *testing.T, mount protocol.Mount, plain bool) {
 
 // An agent older than mounts reports none: nothing to compare, so nothing is planned.
 func TestPlanDeploymentRefusesUnreportedMounts(t *testing.T) {
+	t.Parallel()
 	st, a, app, m := volumesFixture(t, volumesSpec(), map[string][]protocol.Mount{"web": {{Kind: protocol.MountBind, Source: "/srv/web", Target: "/srv", ReadOnly: true}}, "worker": nil})
 	if previewMounts(m, "shop-worker") != nil || previewMounts(m, "shop-web") == nil {
 		t.Fatalf("reported and unreported mounts confused: %+v", m.Preview.Containers)
@@ -499,6 +510,7 @@ func TestPlanDeploymentRefusesUnreportedMounts(t *testing.T) {
 }
 
 func TestApplicationSpecDigestCoversVolumes(t *testing.T) {
+	t.Parallel()
 	spec := volumesSpec()
 	_, before, err := encodeApplicationSpec(spec)
 	if err != nil {
@@ -514,6 +526,7 @@ func TestApplicationSpecDigestCoversVolumes(t *testing.T) {
 // An inventory whose agent clock disagrees with the server's by more than MaxClockSkew blocks
 // preflight and plan; inside the bound it does not.
 func TestPreflightBlocksClockSkew(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

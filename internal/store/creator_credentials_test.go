@@ -15,6 +15,7 @@ import (
 // tokens, status feeds and unclaimed pairing codes they created there, in the same change,
 // with one audit row each; another administrator's and another organization's survive.
 func TestLosingOrganizationAdminRevokesWhatTheyCreated(t *testing.T) {
+	t.Parallel()
 	for _, change := range []string{"demote", "disable", "remove", "delete account"} {
 		t.Run(change, func(t *testing.T) {
 			st, a := orgAdmin(t)

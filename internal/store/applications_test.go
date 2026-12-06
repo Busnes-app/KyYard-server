@@ -15,6 +15,7 @@ func desired(image string) store.ApplicationSpec {
 	return store.ApplicationSpec{Kind: "compose.v1", Services: []store.ApplicationService{{Name: "web", Image: image, Environment: map[string]store.ApplicationSecretRef{"DATABASE_PASSWORD": {SecretRef: "database-password"}}}}}
 }
 func TestApplicationRevisionsScopeAndHistory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"
@@ -95,6 +96,7 @@ func TestApplicationRevisionsScopeAndHistory(t *testing.T) {
 	}
 }
 func TestApplicationRevisionRoles(t *testing.T) {
+	t.Parallel()
 	for _, role := range []store.TenantRole{store.RoleOrganizationAdmin, store.RoleEnvironmentAdmin, store.RoleOperator, store.RoleDeveloper, store.RoleReadOnly} {
 		t.Run(string(role), func(t *testing.T) {
 			ctx := context.Background()
@@ -129,6 +131,7 @@ func TestApplicationRevisionRoles(t *testing.T) {
 	}
 }
 func TestApplicationRevisionConcurrentEditors(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"
@@ -169,6 +172,7 @@ func TestApplicationRevisionConcurrentEditors(t *testing.T) {
 	}
 }
 func TestApplicationRevisionValidationAndLimit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"
@@ -211,6 +215,7 @@ func TestApplicationRevisionValidationAndLimit(t *testing.T) {
 }
 
 func TestApplicationOrganizationQuotaAcrossEditors(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"
@@ -254,6 +259,7 @@ func TestApplicationOrganizationQuotaAcrossEditors(t *testing.T) {
 }
 
 func TestApplicationDiscardReleasesQuotaAndEnvironment(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"
@@ -282,6 +288,7 @@ func TestApplicationDiscardReleasesQuotaAndEnvironment(t *testing.T) {
 }
 
 func TestApplicationDiscardAuthorizationAndStaleHead(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	a.EnvironmentID = "env-a"

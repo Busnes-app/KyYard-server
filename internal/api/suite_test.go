@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/api"
 	"github.com/Busnes-app/kyyard-server/internal/auth"
 	"github.com/Busnes-app/kyyard-server/internal/config"
@@ -106,7 +105,7 @@ func suiteServer(t *testing.T, socket string) (*api.Server, store.Store, *config
 func suiteCaller(t *testing.T, srv *api.Server, st store.Store, cfg *config.Config, u *store.User) func(method, path string, body any, csrf bool) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx := context.Background()
-	u.PasswordHash, _ = password.Hash(accountPassword)
+	u.PasswordHash = cachedPasswordHash(t, accountPassword)
 	if err := st.Users().CreateUser(ctx, u); err != nil {
 		t.Fatal(err)
 	}
@@ -156,6 +155,7 @@ func install(confirm string) map[string]any {
 }
 
 func TestSuiteNotConfigured(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := suiteServer(t, "")
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_off"))
 	w := call("GET", "/api/suite/status", nil, false)
@@ -170,6 +170,7 @@ func TestSuiteNotConfigured(t *testing.T) {
 }
 
 func TestSuiteReadsPassThrough(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_read"))
@@ -186,6 +187,7 @@ func TestSuiteReadsPassThrough(t *testing.T) {
 }
 
 func TestSuiteRunnerUnreachable(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	os.Remove(runner.socket)
@@ -205,6 +207,7 @@ func TestSuiteRunnerUnreachable(t *testing.T) {
 }
 
 func TestSuiteStartRequiresCSRF(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_csrf"))
@@ -217,6 +220,7 @@ func TestSuiteStartRequiresCSRF(t *testing.T) {
 // Every refusal is audited, reaches no runner and records no operation. Each case is its own
 // account, so the attempt budget never answers first.
 func TestSuiteStartRefusals(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	wrong := func(field string, value any) map[string]any {
@@ -279,6 +283,7 @@ func TestSuiteStartRefusals(t *testing.T) {
 }
 
 func TestSuiteStartWithTOTP(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	u, secret := enabledMFAUser(t, cfg, "usr_totp_ok")
@@ -297,6 +302,7 @@ func TestSuiteStartWithTOTP(t *testing.T) {
 
 // Failed re-authentication spends the per-account password-change budget.
 func TestSuiteStartSpendsThePasswordChangeBudget(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_budget"))
@@ -315,6 +321,7 @@ func TestSuiteStartSpendsThePasswordChangeBudget(t *testing.T) {
 }
 
 func TestSuiteStartRecordsAuditsAndSettles(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_ok"))
@@ -362,6 +369,7 @@ func TestSuiteStartRecordsAuditsAndSettles(t *testing.T) {
 }
 
 func TestSuiteStartPassesRunnerRefusals(t *testing.T) {
+	t.Parallel()
 	for _, code := range []string{"busy", "id_conflict", "ack_required"} {
 		runner := startFakeRunner(t)
 		runner.refuse.status, runner.refuse.code = 409, code
@@ -384,6 +392,7 @@ func TestSuiteStartPassesRunnerRefusals(t *testing.T) {
 }
 
 func TestSuiteLostOperationBecomesUnknown(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_lost"))
@@ -400,6 +409,7 @@ func TestSuiteLostOperationBecomesUnknown(t *testing.T) {
 
 // A routed install carries its route and setup bundle to the runner under the protocol's names.
 func TestSuiteInstallSendsTheRoute(t *testing.T) {
+	t.Parallel()
 	runner := startFakeRunner(t)
 	srv, st, cfg := suiteServer(t, runner.socket)
 	call := suiteCaller(t, srv, st, cfg, adminUser("usr_route"))

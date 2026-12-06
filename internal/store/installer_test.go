@@ -16,6 +16,7 @@ func yardInstallerBundle() applysetup.Common {
 }
 
 func TestInstallerDirectoryFenceAndAtomicRevocation(t *testing.T) {
+	t.Parallel()
 	s := installerTestStore(t)
 	ctx := context.Background()
 	b := yardInstallerBundle()
@@ -99,7 +100,7 @@ func TestInstallerDirectoryFenceAndAtomicRevocation(t *testing.T) {
 
 func installerTestStore(t *testing.T) *SQLStore {
 	t.Helper()
-	s, err := Open(context.Background(), testdb.Config(t))
+	s, err := OpenMigratedForTest(t, testdb.Config(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +109,7 @@ func installerTestStore(t *testing.T) *SQLStore {
 }
 
 func TestInstallerOwnershipAndNativeWrites(t *testing.T) {
+	t.Parallel()
 	s := installerTestStore(t)
 	ctx := context.Background()
 	b := yardInstallerBundle()
@@ -185,6 +187,7 @@ func TestInstallerOwnershipAndNativeWrites(t *testing.T) {
 }
 
 func TestInstallerRefusesAdoptionAndRollsBack(t *testing.T) {
+	t.Parallel()
 	for _, collision := range []string{"username", "provider", "audit"} {
 		t.Run(collision, func(t *testing.T) {
 			s := installerTestStore(t)

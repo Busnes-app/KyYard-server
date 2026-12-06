@@ -176,6 +176,7 @@ func reviews(cs *fake.Clientset) []string {
 }
 
 func TestOperateRestartsEachKind(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		ref      string
 		resource string
@@ -230,6 +231,7 @@ func TestOperateRestartsEachKind(t *testing.T) {
 }
 
 func TestOperateScales(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment(), dbStatefulSet())
 	for ref, n := range map[string]int32{"shop/deployment/web": 0, "shop/statefulset/db": 3} {
 		cmd := command(protocol.ActionWorkloadScale, ref)
@@ -248,6 +250,7 @@ func TestOperateScales(t *testing.T) {
 // A DaemonSet has no replica count, and a count outside 0..MaxWorkloadReplicas (or none) is
 // refused before any call.
 func TestOperateScaleRefusals(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		ref      string
 		replicas *int32
@@ -278,6 +281,7 @@ func TestOperateScaleRefusals(t *testing.T) {
 // Delete reads the object fresh and deletes that one only: its UID as a precondition, Background
 // propagation. A workload delete also carries the read's resourceVersion; a pod delete does not.
 func TestOperateDeletesAtTheReadUID(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ action, ref, resource, uid, version string }{
 		{protocol.ActionWorkloadDelete, "shop/deployment/web", "deployments", testUID, "41"},
 		{protocol.ActionWorkloadDelete, "shop/daemonset/logs", "daemonsets", testUID, "9"},
@@ -311,6 +315,7 @@ func TestOperateDeletesAtTheReadUID(t *testing.T) {
 // An object recreated under the name between the read and the delete is not removed: the UID
 // precondition's conflict is a refusal.
 func TestOperateDeleteOfAReplacedObject(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	cs.PrependReactor("delete", "deployments", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, apierrors.NewConflict(schema.GroupResource{Group: "apps", Resource: "deployments"}, "web", nil)
@@ -326,6 +331,7 @@ func TestOperateDeleteOfAReplacedObject(t *testing.T) {
 // An agent on an older manifest is refused by the access review for every action and writes
 // nothing.
 func TestOperateForbidden(t *testing.T) {
+	t.Parallel()
 	for _, cmd := range []protocol.Command{
 		command(protocol.ActionWorkloadRestart, "shop/deployment/web"),
 		command(protocol.ActionWorkloadDelete, "shop/deployment/web"),
@@ -347,6 +353,7 @@ func TestOperateForbidden(t *testing.T) {
 // A Deployment KyYard manages is removed through its application, never by a workload delete;
 // restart and scale stay allowed.
 func TestOperateRefusesDeletingAManagedWorkload(t *testing.T) {
+	t.Parallel()
 	managed := webDeployment()
 	managed.Labels[render.LabelManagedBy] = render.ManagedBy
 	c, cs := workloadCluster(t, false, true, managed)
@@ -359,6 +366,7 @@ func TestOperateRefusesDeletingAManagedWorkload(t *testing.T) {
 }
 
 func TestOperateRefusesWhatItDoesNotRun(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment(), shopPod())
 	for _, tc := range []struct{ cmd, detail string }{
 		{protocol.ActionStart + " shop/deployment/web", "unsupported action"},
@@ -388,6 +396,7 @@ func workloadTarget(ref string) protocol.InspectionTarget {
 // The read maps the pod template, names Secret and ConfigMap env by reference and never reads a
 // Secret: its value is nowhere in the answer.
 func TestReadWorkloadMapsTheTemplate(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	target := workloadTarget("shop/deployment/web")
 	got, err := c.ReadWorkload(context.Background(), target)
@@ -421,6 +430,7 @@ func TestReadWorkloadMapsTheTemplate(t *testing.T) {
 }
 
 func TestReadWorkloadKindsAndFlags(t *testing.T) {
+	t.Parallel()
 	managed := webDeployment()
 	managed.Labels = map[string]string{render.LabelManagedBy: render.ManagedBy}
 	managed.Spec.Template.Spec.Containers[0].Env = append(managed.Spec.Template.Spec.Containers[0].Env, corev1.EnvVar{Name: "POD_IP", ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{FieldPath: "status.podIP"}}})
@@ -474,6 +484,7 @@ func steps(res protocol.DeploymentResult) string {
 // An apply changes only what the form carries and leaves the rest of the object as it was:
 // volumes, probes, security contexts, the Secret env's optional flag, envFrom, extended resources.
 func TestApplyWorkloadChangesOnlyTheFormsFields(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	req := applyFrom(t, c, "shop/deployment/web", time.Minute, func(w *protocol.WorkloadConfiguration) {
 		w.Replicas = ptr(int32(3))
@@ -543,6 +554,7 @@ func patches(t *testing.T, cs *fake.Clientset) []map[string]any {
 // resourceVersion; applied to the stored object's raw JSON it keeps fields the bundled client
 // types do not know, and the object's labels and annotations.
 func TestApplyWorkloadPatchesOnlyTheEdit(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	req := applyFrom(t, c, "shop/deployment/web", time.Minute, func(w *protocol.WorkloadConfiguration) { w.Containers[0].Image = "ghcr.io/org/web:2" })
 	if res := c.ApplyWorkload(context.Background(), req, func() {}); res.Outcome != protocol.OutcomeSucceeded {
@@ -595,6 +607,7 @@ func TestApplyWorkloadPatchesOnlyTheEdit(t *testing.T) {
 
 // An unchanged apply writes the object as it was read.
 func TestApplyWorkloadUnchangedIsIdentical(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	res := c.ApplyWorkload(context.Background(), applyFrom(t, c, "shop/deployment/web", time.Minute, func(*protocol.WorkloadConfiguration) {}), func() {})
 	if res.Outcome != protocol.OutcomeSucceeded {
@@ -611,6 +624,7 @@ func TestApplyWorkloadUnchangedIsIdentical(t *testing.T) {
 // A concurrent edit is refused, never overwritten: a resourceVersion other than the read's, or the
 // API server's own 409 on the patch.
 func TestApplyWorkloadConflict(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	req := applyFrom(t, c, "shop/deployment/web", time.Minute, func(w *protocol.WorkloadConfiguration) { w.Containers[0].Image = "ghcr.io/org/web:2" })
 	req.ResourceVersion, req.Spec.ResourceVersion = "40", "40"
@@ -633,6 +647,7 @@ func TestApplyWorkloadConflict(t *testing.T) {
 }
 
 func TestApplyWorkloadRefusals(t *testing.T) {
+	t.Parallel()
 	managed := webDeployment()
 	managed.Labels = map[string]string{render.LabelManagedBy: render.ManagedBy}
 	fieldRef := webDeployment()
@@ -672,6 +687,7 @@ func TestApplyWorkloadRefusals(t *testing.T) {
 // An apply needs the namespace to enforce Pod Security baseline or restricted, as a deploy does:
 // editing a privileged workload is host access.
 func TestApplyWorkloadRefusesWithoutPodSecurity(t *testing.T) {
+	t.Parallel()
 	for level, detail := range map[string]string{"": "missing", "privileged": "privileged", "loose": "invalid"} {
 		c, cs := workloadCluster(t, false, true, webDeployment())
 		req := applyFrom(t, c, "shop/deployment/web", time.Minute, func(w *protocol.WorkloadConfiguration) { w.Containers[0].Image = "ghcr.io/org/web:2" })
@@ -696,6 +712,7 @@ func TestApplyWorkloadRefusesWithoutPodSecurity(t *testing.T) {
 
 // Replicas are bounded 0..MaxWorkloadReplicas: past it the frame is refused before any call.
 func TestApplyWorkloadReplicasBound(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, webDeployment())
 	req := applyFrom(t, c, "shop/deployment/web", time.Minute, func(w *protocol.WorkloadConfiguration) { w.Replicas = ptr(int32(protocol.MaxWorkloadReplicas + 1)) })
 	calls := len(cs.Actions())
@@ -706,6 +723,7 @@ func TestApplyWorkloadReplicasBound(t *testing.T) {
 }
 
 func TestApplyWorkloadRollout(t *testing.T) {
+	t.Parallel()
 	// A Deployment that never becomes available times out at the frame's deadline.
 	c, _ := workloadCluster(t, false, false, webDeployment())
 	res := c.ApplyWorkload(context.Background(), applyFrom(t, c, "shop/deployment/web", 300*time.Millisecond, func(w *protocol.WorkloadConfiguration) { w.Containers[0].Image = "ghcr.io/org/web:2" }), func() {})
@@ -731,6 +749,7 @@ func TestApplyWorkloadRollout(t *testing.T) {
 }
 
 func TestPodCarriesItsUID(t *testing.T) {
+	t.Parallel()
 	if got := pod(*shopPod()).UID; got != string(shopPod().UID) {
 		t.Fatalf("uid %q", got)
 	}
@@ -779,6 +798,7 @@ func claimRetention(whenScaled appsv1.PersistentVolumeClaimRetentionPolicyType, 
 // would delete the excess replicas' volume claims: refused before any write. Scaling up, or
 // down with Retain, goes ahead.
 func TestOperateScaleRefusesDeletingClaims(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		set    *appsv1.StatefulSet
@@ -822,6 +842,7 @@ func TestOperateScaleRefusesDeletingClaims(t *testing.T) {
 // A scale patch carries the resourceVersion of the object it inspected, so a change between the
 // read and the patch is the API server's 409, reported conflict.
 func TestOperateScaleIsBoundToTheRead(t *testing.T) {
+	t.Parallel()
 	c, cs := scaleCluster(t, webDeployment())
 	cmd := command(protocol.ActionWorkloadScale, "shop/deployment/web")
 	cmd.Expects.Replicas = ptr(int32(4))
@@ -853,6 +874,7 @@ func TestOperateScaleIsBoundToTheRead(t *testing.T) {
 // An apply lowering a StatefulSet's replicas when its claims are deleted on scale-down is
 // refused at the precondition, like a scale; raising them, or lowering with Retain, applies.
 func TestApplyWorkloadRefusesDeletingClaims(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		set  *appsv1.StatefulSet
@@ -884,6 +906,7 @@ func TestApplyWorkloadRefusesDeletingClaims(t *testing.T) {
 // Deleting a StatefulSet whose claims are deleted with it would delete its data: refused before
 // any delete. Retain, or no policy, deletes and leaves the claims.
 func TestOperateDeleteRefusesDeletingClaims(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		policy *appsv1.StatefulSetPersistentVolumeClaimRetentionPolicy
@@ -914,6 +937,7 @@ func TestOperateDeleteRefusesDeletingClaims(t *testing.T) {
 // A retention policy changed to Delete between the read and the delete is not acted on: the
 // read's resourceVersion precondition is the API server's 409, reported conflict.
 func TestOperateDeleteIsBoundToTheRead(t *testing.T) {
+	t.Parallel()
 	c, cs := workloadCluster(t, false, true, dbStatefulSet())
 	cs.PrependReactor("get", "statefulsets", func(k8stesting.Action) (bool, runtime.Object, error) {
 		s := dbStatefulSet()
@@ -971,6 +995,7 @@ func createCluster(t *testing.T, denied, rolls bool, objects ...runtime.Object) 
 // replicas, strategy, containers, restart policy Always and no service-account token; nothing
 // else, so no probes, security context or volumes.
 func TestRenderWorkload(t *testing.T) {
+	t.Parallel()
 	req := createFrame("web", time.Minute)
 	req.Spec.Containers[0].Env = slices.Insert(req.Spec.Containers[0].Env, 1, protocol.WorkloadEnv{Name: "TOKEN", SecretRef: "web-secret/token"})
 	labels := map[string]string{"app.kubernetes.io/name": "web", "app.kubernetes.io/instance": "web", "kyyard.busnes.app/run": "web"}
@@ -1031,6 +1056,7 @@ func TestRenderWorkload(t *testing.T) {
 // A create checks the grant, Pod Security and the name, creates the render and waits for its
 // rollout.
 func TestApplyWorkloadCreates(t *testing.T) {
+	t.Parallel()
 	c, cs := createCluster(t, false, true)
 	req := createFrame("web", time.Minute)
 	started := 0
@@ -1064,6 +1090,7 @@ func TestApplyWorkloadCreates(t *testing.T) {
 }
 
 func TestApplyWorkloadCreateRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	gr := schema.GroupResource{Group: "apps", Resource: "deployments"}
 	for _, tc := range []struct {
@@ -1121,6 +1148,7 @@ func TestApplyWorkloadCreateRefusals(t *testing.T) {
 }
 
 func TestApplyWorkloadCreateRollout(t *testing.T) {
+	t.Parallel()
 	c, _ := createCluster(t, false, false)
 	res := c.ApplyWorkload(context.Background(), createFrame("web", 300*time.Millisecond), func() {})
 	if res.Outcome != protocol.OutcomeTimedOut || !strings.HasPrefix(steps(res), "precondition succeeded; create succeeded; rollout timed_out rollout_timeout") {
@@ -1140,6 +1168,7 @@ func TestApplyWorkloadCreateRollout(t *testing.T) {
 }
 
 func TestApplyWorkloadRunsNativeManifest(t *testing.T) {
+	t.Parallel()
 	c, cs := createCluster(t, false, true)
 	req := createFrame("native", time.Minute)
 	req.Spec.RunManifest = json.RawMessage(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"native","namespace":"shop"},"spec":{"replicas":2,"selector":{"matchLabels":{"app":"native"}},"template":{"metadata":{"labels":{"app":"native"}},"spec":{"containers":[{"name":"web","image":"ghcr.io/org/web:1","ports":[{"containerPort":8080}],"volumeMounts":[{"name":"data","mountPath":"/data"}]}],"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"existing-data"}}]}}}}`)

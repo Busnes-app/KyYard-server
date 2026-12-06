@@ -54,6 +54,7 @@ func configurationFixture() (protocol.InspectionTarget, map[string]any, map[stri
 }
 
 func TestReadConfigurationMapsEverything(t *testing.T) {
+	t.Parallel()
 	target, container, image := configurationFixture()
 	c := fakeInspection(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
@@ -119,6 +120,7 @@ func equalJSON(a, b any) bool {
 }
 
 func TestReadConfigurationTruncatesAndSaysSo(t *testing.T) {
+	t.Parallel()
 	target, container, image := configurationFixture()
 	cfg := container["Config"].(map[string]any)
 	env := make([]string, 129)
@@ -147,6 +149,7 @@ func TestReadConfigurationTruncatesAndSaysSo(t *testing.T) {
 }
 
 func TestReadConfigurationRefusesADriftingContainer(t *testing.T) {
+	t.Parallel()
 	target, container, image := configurationFixture()
 	var reads atomic.Int32
 	c := fakeInspection(t, func(w http.ResponseWriter, r *http.Request) {
@@ -177,6 +180,7 @@ func readFixture(t *testing.T, edit func(container map[string]any)) *protocol.Co
 }
 
 func TestReadConfigurationFlagsTmpfsOptionsOnly(t *testing.T) {
+	t.Parallel()
 	plain := readFixture(t, func(c map[string]any) {
 		h := c["HostConfig"].(map[string]any)
 		h["Tmpfs"] = map[string]string{"/run": "", "/var": "rw"}
@@ -189,6 +193,7 @@ func TestReadConfigurationFlagsTmpfsOptionsOnly(t *testing.T) {
 }
 
 func TestReadConfigurationFlagsDynamicPortBindings(t *testing.T) {
+	t.Parallel()
 	stopped := readFixture(t, func(c map[string]any) {
 		c["HostConfig"].(map[string]any)["PortBindings"] = map[string]any{"80/tcp": []any{map[string]string{"HostIp": "127.0.0.1", "HostPort": ""}}}
 		c["NetworkSettings"].(map[string]any)["Ports"] = map[string]any{}
@@ -209,6 +214,7 @@ func TestReadConfigurationFlagsDynamicPortBindings(t *testing.T) {
 
 // An entry with no "=" has no value to carry: a recreate would set it to "", so it is cut and named.
 func TestReadConfigurationCutsEnvWithoutValue(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		c["Config"].(map[string]any)["Env"] = []string{"A=1", "NOEQ", "B="}
 	})
@@ -218,6 +224,7 @@ func TestReadConfigurationCutsEnvWithoutValue(t *testing.T) {
 }
 
 func TestReadConfigurationEnvLastWins(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		c["Config"].(map[string]any)["Env"] = []string{"A=1", "B=2", "A=3"}
 	})
@@ -227,6 +234,7 @@ func TestReadConfigurationEnvLastWins(t *testing.T) {
 }
 
 func TestReadConfigurationNamesAliasOverflow(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		c["NetworkSettings"].(map[string]any)["Networks"] = map[string]any{"shop_default": map[string]any{"Aliases": slices.Repeat([]string{"a"}, 33)}}
 	})
@@ -238,6 +246,7 @@ func TestReadConfigurationNamesAliasOverflow(t *testing.T) {
 // Settings the configuration does not carry fail closed: known ones under their code, the rest
 // by their Engine key. A read-only tmpfs is carried.
 func TestReadConfigurationFlagsEverySettingItCannotCarry(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		h := c["HostConfig"].(map[string]any)
 		delete(h, "VolumesFrom")
@@ -258,6 +267,7 @@ func TestReadConfigurationFlagsEverySettingItCannotCarry(t *testing.T) {
 // A container as `docker run -d alpine sleep` leaves it, with the daemon's defaults, the
 // endpoint the daemon assigned and the short-ID hostname, carries everything.
 func TestReadConfigurationPlainContainerHasNoUnsupported(t *testing.T) {
+	t.Parallel()
 	var id string
 	got := readFixture(t, func(c map[string]any) {
 		id = c["Id"].(string)
@@ -285,6 +295,7 @@ func TestReadConfigurationPlainContainerHasNoUnsupported(t *testing.T) {
 }
 
 func TestReadConfigurationMACAddressIsPreservedByRecreation(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		c["Config"].(map[string]any)["MacAddress"] = "02:42:ac:11:00:05"
 	})
@@ -295,6 +306,7 @@ func TestReadConfigurationMACAddressIsPreservedByRecreation(t *testing.T) {
 
 // An endpoint setting other than the carried IPv4 address is named, and so is an unknown one.
 func TestReadConfigurationFlagsEndpointSettings(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		h := c["HostConfig"].(map[string]any)
 		delete(h, "VolumesFrom")
@@ -310,6 +322,7 @@ func TestReadConfigurationFlagsEndpointSettings(t *testing.T) {
 
 // A tmpfs mount's size or mode is an option the mount list cannot carry.
 func TestReadConfigurationFlagsTmpfsMountOptions(t *testing.T) {
+	t.Parallel()
 	got := readFixture(t, func(c map[string]any) {
 		h := c["HostConfig"].(map[string]any)
 		delete(h, "VolumesFrom")
@@ -326,6 +339,7 @@ func TestReadConfigurationFlagsTmpfsMountOptions(t *testing.T) {
 // version (/info CgroupVersion: 1 is host, otherwise private), and a shm size of 0 or 64 MiB is
 // Docker's. Anything else is named.
 func TestReadConfigurationKnowsTheDaemonDefaults(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		cgroup, mode string
 		shm          int64
@@ -362,6 +376,7 @@ func TestReadConfigurationKnowsTheDaemonDefaults(t *testing.T) {
 
 // A list entry longer than the protocol allows is cut and named, not a failed read.
 func TestReadConfigurationCutsOversizedListEntries(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("a", protocol.MaxListEntryBytes+1)
 	got := readFixture(t, func(c map[string]any) {
 		h := c["HostConfig"].(map[string]any)
@@ -380,6 +395,7 @@ func TestReadConfigurationCutsOversizedListEntries(t *testing.T) {
 }
 
 func TestReadConfigurationPreservesBuildLabels(t *testing.T) {
+	t.Parallel()
 	target, container, image := configurationFixture()
 	value := strings.Repeat("v", 981)
 	container["Config"].(map[string]any)["Labels"] = map[string]string{"CI_DOCKER_VERSION": value}
@@ -394,6 +410,7 @@ func TestReadConfigurationPreservesBuildLabels(t *testing.T) {
 }
 
 func TestReadConfigurationRetainsPinnedUpdateTag(t *testing.T) {
+	t.Parallel()
 	target, container, image := configurationFixture()
 	container["Config"].(map[string]any)["Image"] = "docker.io/library/nginx:1.27@sha256:" + strings.Repeat("c", 64)
 	c := fakeInspection(t, serve(container, image))

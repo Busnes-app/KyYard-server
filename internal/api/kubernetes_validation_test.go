@@ -171,6 +171,7 @@ var inspectingCluster = append(slices.Clone(clusterCapabilities), protocol.Capab
 // An automated cluster update whose Deployment stays available with no restart is healthy, and
 // its policy stays active.
 func TestClusterValidationRecordsAHealthyUpdate(t *testing.T) {
+	t.Parallel()
 	v := newClusterValidation(t, inspectingCluster...)
 	id := v.automate(t)
 	if got := v.validation(t, id); !got.Automated || got.Phase != store.PhaseGrace {
@@ -193,6 +194,7 @@ func TestClusterValidationRecordsAHealthyUpdate(t *testing.T) {
 // now answers another one; the rollback applies, settles and is validated as a rollback, and the
 // policy pauses (Review Focus 3).
 func TestClusterValidationRollsBackToThePriorDigests(t *testing.T) {
+	t.Parallel()
 	v := newClusterValidation(t, inspectingCluster...)
 	id := v.automate(t)
 	v.at(t, id, afterGrace)
@@ -227,6 +229,7 @@ func TestClusterValidationRollsBackToThePriorDigests(t *testing.T) {
 // A cluster agent without kubernetes.inspect cannot validate an automated update: it is
 // unverifiable with the upgrade detail, and the policy pauses with that reason.
 func TestClusterValidationWithoutTheInspectCapability(t *testing.T) {
+	t.Parallel()
 	v := newClusterValidation(t, clusterCapabilities...)
 	id := v.automate(t)
 	v.at(t, id, afterGrace)
@@ -241,6 +244,7 @@ func TestClusterValidationWithoutTheInspectCapability(t *testing.T) {
 // Over the real socket the loop's grant names the settled Deployment and no container, and the
 // agent's WorkloadStatus answer, validated, becomes the baseline.
 func TestClusterValidationInspectsOverTheAgentSocket(t *testing.T) {
+	t.Parallel()
 	v := newClusterValidation(t, inspectingCluster...)
 	api.SetPlanInspectorForTest(v.s, nil)
 	start := v.validation(t, v.prior).StartedAt
@@ -268,6 +272,7 @@ func TestClusterValidationInspectsOverTheAgentSocket(t *testing.T) {
 // registry row or anonymous pull: with anonymous pull turned off after the update, the rollback
 // plan is refused, nothing is planned and the policy pauses naming the blocker.
 func TestClusterValidationRollbackNeedsARegistryRow(t *testing.T) {
+	t.Parallel()
 	v := newClusterValidation(t, inspectingCluster...)
 	id := v.automate(t)
 	if err := v.st.Tenancy().SetAnonymousPull(context.Background(), store.TenantAccess{ActorID: "usr_deployer", OrganizationID: "a"}, false); err != nil {

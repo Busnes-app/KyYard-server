@@ -16,7 +16,7 @@ import (
 func tenantAtomicStore(t *testing.T) (*SQLStore, TenantAccess) {
 	t.Helper()
 	ctx := context.Background()
-	st, err := Open(ctx, testdb.Config(t))
+	st, err := OpenMigratedForTest(t, testdb.Config(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +33,7 @@ func tenantAtomicStore(t *testing.T) (*SQLStore, TenantAccess) {
 	return st.(*SQLStore), TenantAccess{ActorID: "actor", OrganizationID: InitialOrganizationID, EnvironmentID: "environment", CorrelationID: "test-request"}
 }
 func TestTenantMutationAndAuditAreAtomic(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ddl := `CREATE TRIGGER fail_scoped_audit BEFORE INSERT ON audit_records WHEN NEW.correlation_id='fail-audit' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END;`
@@ -59,6 +60,7 @@ func TestTenantMutationAndAuditAreAtomic(t *testing.T) {
 	}
 }
 func TestTenantRevocationSerializesWithMutation(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -104,6 +106,7 @@ func TestTenantRevocationSerializesWithMutation(t *testing.T) {
 }
 
 func TestScopedAuditMigrationPreservesHistory(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	// Reconstruct the v5 audit table, insert a legacy event, then run the real upgrade.

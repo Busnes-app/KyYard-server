@@ -35,8 +35,7 @@ func TestDrillLockProcess(t *testing.T) {
 }
 
 func TestRunDrillSerializesProcessesAndReleasesAfterExit(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "test")
 	if err != nil {

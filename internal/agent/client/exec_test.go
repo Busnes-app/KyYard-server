@@ -73,6 +73,7 @@ func (p *pipeExec) Resize(ctx context.Context, size protocol.TerminalSize) error
 func (p *pipeExec) Inspect(context.Context) (protocol.ExecStatus, error) { return p.status, nil }
 
 func TestExecTransportBytesResizeAndExit(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	local, peer := net.Pipe()
@@ -128,6 +129,7 @@ func TestExecTransportBytesResizeAndExit(t *testing.T) {
 }
 
 func TestExecGrantRefusalBeforeRuntime(t *testing.T) {
+	t.Parallel()
 	for name, change := range map[string]func(*protocol.ExecOpen){
 		"wrong endpoint":      func(r *protocol.ExecOpen) { r.Endpoint = "other" },
 		"previous connection": func(r *protocol.ExecOpen) { r.Connection = bytes.Repeat([]byte{1}, 32) },
@@ -179,6 +181,7 @@ func TestExecGrantRefusalBeforeRuntime(t *testing.T) {
 }
 
 func TestExecAdmissionSurvivesReconnectUntilWorkersFinish(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	blocked := make(chan struct{})
@@ -216,6 +219,7 @@ func TestExecAdmissionSurvivesReconnectUntilWorkersFinish(t *testing.T) {
 }
 
 func TestExecCancelUnblocksIOAndKeepsExitUnknown(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"cancel", "input overflow", "disconnect", "unconfirmed EOF"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
@@ -264,6 +268,7 @@ func TestExecCancelUnblocksIOAndKeepsExitUnknown(t *testing.T) {
 }
 
 func TestExecSlowOutputIsBoundedAndDisconnectReleases(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	local, peer := net.Pipe()
@@ -302,8 +307,12 @@ func TestExecSlowOutputIsBoundedAndDisconnectReleases(t *testing.T) {
 // Exercise the real socket loop: a stalled runtime cannot suppress heartbeats,
 // capacity refusal leaves the connection alive, and cancel reaches the worker.
 func TestExecSocketRemainsResponsive(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{"active", "approved", "offline"} {
-		t.Run(state, func(t *testing.T) { testExecSocketRemainsResponsive(t, state) })
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+			testExecSocketRemainsResponsive(t, state)
+		})
 	}
 }
 
@@ -424,6 +433,7 @@ func testExecSocketRemainsResponsive(t *testing.T, state string) {
 }
 
 func TestExecConsumedGrantCacheIsBounded(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	out := make(chan outFrame, 8)
@@ -459,6 +469,7 @@ func TestExecConsumedGrantCacheIsBounded(t *testing.T) {
 }
 
 func TestExecOutputStallClosesAttachment(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	local, peer := net.Pipe()
@@ -485,6 +496,7 @@ func TestExecOutputStallClosesAttachment(t *testing.T) {
 }
 
 func TestExecSocketWithoutRuntimeRemainsResponsive(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	checked := make(chan error, 1)
@@ -568,6 +580,7 @@ func TestExecSocketWithoutRuntimeRemainsResponsive(t *testing.T) {
 // A runtime's fixed refusal (the pod's namespace lacks Pod Security, or the agent's Role lacks
 // create pods/exec) is the close reason; any other start error stays the generic reason.
 func TestExecStartRefusalIsTheCloseReason(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		err  error
 		want string

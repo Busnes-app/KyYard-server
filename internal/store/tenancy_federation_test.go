@@ -27,6 +27,7 @@ func directorySync(t *testing.T, st store.Store) func(event, id, username, statu
 // External identity provisions accounts, never tenant membership. Membership is granted by an
 // organization administrator; deactivation denies access live and leaves the grant in place.
 func TestExternalIdentityNeverGrantsTenantAccess(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()
@@ -94,6 +95,7 @@ func TestExternalIdentityNeverGrantsTenantAccess(t *testing.T) {
 // membership writes, and user status is the IdP's. This pins the resulting lockout so the
 // platform repair route in docs/authorization-matrix.md is a tracked requirement, not a note.
 func TestExternalDeactivationCanLockOutAnOrganization(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()

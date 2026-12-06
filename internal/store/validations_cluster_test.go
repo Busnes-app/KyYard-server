@@ -54,6 +54,7 @@ func pod(uid, state, reason string, restarts int32) protocol.PodStatus {
 
 // Every cluster verdict, from a status read against the baseline and the settled generation.
 func TestJudgeCluster(t *testing.T) {
+	t.Parallel()
 	base := map[string]ServiceBaseline{"web": {PodRestarts: map[string]int{podA: 2}}}
 	web := func(in *protocol.ContainerInspection) []Observation {
 		return []Observation{{Service: "web", Presence: PresenceUnknown, Inspection: in, Generation: 1}}
@@ -131,6 +132,7 @@ func TestJudgeCluster(t *testing.T) {
 // or edited gives none, so its first poll judges it changed; one listing no pods, wanted or not,
 // gets an empty baseline.
 func TestBaselineOfACluster(t *testing.T) {
+	t.Parallel()
 	got, ok := BaselineOf([]Observation{{Service: "web", Presence: PresenceUnknown, Generation: 1, Inspection: workload(1, pod(podA, "running", "", 2), pod(podB, "running", "", 3))}})
 	if !ok || !reflect.DeepEqual(got["web"], ServiceBaseline{PodRestarts: map[string]int{podA: 2, podB: 3}}) {
 		t.Fatalf("baseline: %+v %v", got, ok)
@@ -163,6 +165,7 @@ func TestBaselineOfACluster(t *testing.T) {
 // A settled cluster apply is pending with its Deployment identities placed unknown, marked
 // Kubernetes, and Health only once the agent advertises kubernetes.inspect.
 func TestPendingValidationsOfACluster(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, _ := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -210,6 +213,7 @@ func TestPendingValidationsOfACluster(t *testing.T) {
 // Deployments are placed unknown for the status read to decide. With both tables renamed away the
 // row is still listed, unchanged.
 func TestPendingValidationsOfAClusterReadsNoInventory(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, _ := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()

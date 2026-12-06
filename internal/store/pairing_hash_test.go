@@ -9,6 +9,7 @@ import (
 )
 
 func TestPairingSecretIsStoredOnlyAsItsHash(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	secret := "raw-pairing-secret"

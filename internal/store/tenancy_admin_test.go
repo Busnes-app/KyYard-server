@@ -13,6 +13,7 @@ import (
 func newOrgID() string { return "org_" + crypto.RandomHex(12) }
 
 func TestCreateOrganizationWithAdmin(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()
@@ -68,6 +69,7 @@ func TestCreateOrganizationWithAdmin(t *testing.T) {
 }
 
 func TestListOrganizations(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()
@@ -99,6 +101,7 @@ func TestListOrganizations(t *testing.T) {
 }
 
 func TestCreateOrganizationWithAdminConcurrentSameName(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()

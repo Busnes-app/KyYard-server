@@ -7,6 +7,7 @@ import (
 )
 
 func TestInspectionResultValidation(t *testing.T) {
+	t.Parallel()
 	target := InspectionTarget{ContainerID: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), CreatedUnix: 1700000000}
 	good := ContainerInspection{Target: target, ObservedAt: time.Now(), State: "running", RestartPolicy: "no", NetworkMode: "none", ImagePlatform: ImagePlatform{OS: "linux", Architecture: "amd64"}, ConfigurationVerified: true, Unsupported: []string{}}
 	if err := good.Validate(target, time.Now(), false); err != nil {
@@ -39,6 +40,7 @@ func TestInspectionResultValidation(t *testing.T) {
 
 // ConfigurationVerified says exactly that no code was reported, and codes come from one closed list.
 func TestInspectionUnsupportedVocabulary(t *testing.T) {
+	t.Parallel()
 	target := InspectionTarget{ContainerID: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), CreatedUnix: 1700000000}
 	base := ContainerInspection{Target: target, ObservedAt: time.Now(), State: "running", RestartPolicy: "no", NetworkMode: "bridge", ImagePlatform: ImagePlatform{OS: "linux", Architecture: "amd64"}}
 	for name, tc := range map[string]struct {
@@ -70,6 +72,7 @@ func TestInspectionUnsupportedVocabulary(t *testing.T) {
 // health and restart_count are present exactly when the answering agent advertises
 // container.inspect.health: then an enum and a bounded count, otherwise both empty.
 func TestInspectionHealthFields(t *testing.T) {
+	t.Parallel()
 	target := InspectionTarget{ContainerID: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), CreatedUnix: 1700000000}
 	base := ContainerInspection{Target: target, ObservedAt: time.Now(), State: "running", RestartPolicy: "no", NetworkMode: "bridge", ImagePlatform: ImagePlatform{OS: "linux", Architecture: "amd64"}, ConfigurationVerified: true, Unsupported: []string{}}
 	for name, tc := range map[string]struct {

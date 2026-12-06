@@ -21,10 +21,12 @@ import (
 // A real Unix-socket Engine fixture exercises bootstrap, authenticated transport,
 // inventory, authorized commands, restart generation and live revocation together.
 func TestLocalDockerConnectsWithoutEnrollment(t *testing.T) {
+	t.Parallel()
 	testLocalDocker(t, 0, false, nil)
 }
 
 func TestLocalDockerReconnectsAfterATransientStoreError(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		call  int32
@@ -37,6 +39,7 @@ func TestLocalDockerReconnectsAfterATransientStoreError(t *testing.T) {
 }
 
 func TestLocalDockerIgnoresPublicConnectionRateLimit(t *testing.T) {
+	t.Parallel()
 	testLocalDocker(t, 0, false, func(s *api.Server) {
 		for i := 0; i < 21; i++ {
 			r := httptest.NewRequest(http.MethodGet, "/api/agent/v1/connect", nil)
@@ -200,6 +203,7 @@ func testLocalDocker(t *testing.T, failAt int32, state bool, before func(*api.Se
 }
 
 func TestLocalDockerDisabledOrMissingSocket(t *testing.T) {
+	t.Parallel()
 	s, _, cfg := setupTestServer(t)
 	cfg.Server.DockerSocket = ""
 	if err := s.RunLocalDocker(context.Background()); err != nil {

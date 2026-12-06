@@ -50,6 +50,7 @@ func (f *workloadFleet) appliedImages(t *testing.T) []string {
 // Pull pins each named container at its tag's registry digest, keeps the tag, re-resolves an
 // earlier pin from its tag, and Heads a repeated reference once.
 func TestWorkloadApplyPinsPulledImages(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	f.anonymousPulls(t)
 	resolver := &countingResolver{}
@@ -77,6 +78,7 @@ func TestWorkloadApplyPinsPulledImages(t *testing.T) {
 
 // A name without a tag gains the defaulted tag, so the pinned reference still tracks it.
 func TestWorkloadPinKeepsTheTag(t *testing.T) {
+	t.Parallel()
 	for _, image := range []string{"nginx", "registry.example.com:5000/app"} {
 		f := newWorkloadFleet(t, workloadCaps...)
 		f.anonymousPulls(t)
@@ -97,6 +99,7 @@ func TestWorkloadPinKeepsTheTag(t *testing.T) {
 
 // Refusals spend no registry call and record no command.
 func TestWorkloadPinRefusals(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	resolver := &countingResolver{}
 	api.SetDigestResolverForTest(f.s, resolver)
@@ -140,6 +143,7 @@ func TestWorkloadPinRefusals(t *testing.T) {
 
 // A run pins when asked and, unticked, still runs with no registry access configured.
 func TestWorkloadRunPins(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	api.SetDigestResolverForTest(f.s, fixedResolver{"sha256:" + strings.Repeat("e", 64)})
 	if w := tenantRequest(f.s, f.org, "POST", f.clusterPath+"/workloads", workloadRunBody(t, "shop", "fresh", "fresh"), true); w.Code != 202 {
@@ -206,6 +210,7 @@ func TestWorkloadPinSharesOneDeadline(t *testing.T) {
 
 // A run manifest keeps its images, so a pinned run of one is refused before any registry call.
 func TestWorkloadRunManifestRefusesPull(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, append(workloadCaps, protocol.CapabilityKubernetesManifestsRun)...)
 	f.anonymousPulls(t)
 	resolver := &countingResolver{}

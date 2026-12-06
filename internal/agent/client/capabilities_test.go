@@ -13,6 +13,7 @@ import (
 // when it can;
 // a Docker agent keeps deployment.apply, deployment.pull and deployment.remove.
 func TestHelloCapabilitiesPerRuntime(t *testing.T) {
+	t.Parallel()
 	deploy := func(context.Context, protocol.DeploymentRequest, func()) protocol.DeploymentResult {
 		return protocol.DeploymentResult{}
 	}
@@ -41,6 +42,7 @@ func TestHelloCapabilitiesPerRuntime(t *testing.T) {
 
 // A frame for the other runtime is refused invalid_request and never reaches the runtime.
 func TestDeployerRefusesTheOtherRuntimesFrame(t *testing.T) {
+	t.Parallel()
 	ran := false
 	deploy := func(context.Context, protocol.DeploymentRequest, func()) protocol.DeploymentResult {
 		ran = true

@@ -92,6 +92,7 @@ func readReport(t *testing.T, m store.ApplicationMigration) migration.Report {
 // applied through PR 21's path with the claim in the frame and the migration on the
 // deployment, confirmed and closed.
 func TestMigrationOverTheAPI(t *testing.T) {
+	t.Parallel()
 	h, app, docker := migrationFleet(t)
 	start := func(endpoint, namespace string, status int) string {
 		t.Helper()
@@ -227,6 +228,7 @@ func TestMigrationOverTheAPI(t *testing.T) {
 
 // Abandoning keeps a created destination and says so.
 func TestMigrationAbandonKeepsTheDestination(t *testing.T) {
+	t.Parallel()
 	h, app, _ := migrationFleet(t)
 	body, _ := json.Marshal(store.MigrationStart{DestinationEndpointID: h.ag.id, Namespace: "shop"})
 	h.do(t, "POST", app+"/migration", string(body), 201)
@@ -249,6 +251,7 @@ func TestMigrationAbandonKeepsTheDestination(t *testing.T) {
 // Only an organization administrator migrates; other members read. A source that is not
 // adopted on Docker, and a destination that is not a cluster, are runtime_unsupported.
 func TestMigrationRolesAndRuntimes(t *testing.T) {
+	t.Parallel()
 	h, app, _ := migrationFleet(t)
 	body, _ := json.Marshal(store.MigrationStart{DestinationEndpointID: h.ag.id, Namespace: "shop"})
 	envAdmin := loginAs(t, h.s, h.st, "envadmin", "user")
@@ -306,6 +309,7 @@ func countInspections(h clusterHost) func() int {
 // A refusal the migration's state or the request itself decides costs no inspection: a second
 // start while one is open, invalid choices, and analyze or choices once the destination exists.
 func TestMigrationRefusesBeforeInspecting(t *testing.T) {
+	t.Parallel()
 	h, app, _ := migrationFleet(t)
 	inspected := countInspections(h)
 	body, _ := json.Marshal(store.MigrationStart{DestinationEndpointID: h.ag.id, Namespace: "shop"})
@@ -347,6 +351,7 @@ func TestMigrationRefusesBeforeInspecting(t *testing.T) {
 // A member who may not migrate is refused 403, with a denied application.migrate row, on choices
 // and analyze whether or not the application has a migration: never told 404 first.
 func TestMigrationMutationsCheckPermissionFirst(t *testing.T) {
+	t.Parallel()
 	h, app, _ := migrationFleet(t)
 	envAdmin := loginAs(t, h.s, h.st, "envadmin", "user")
 	if err := h.st.Tenancy().SetMembership(context.Background(), &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_envadmin", Role: store.RoleEnvironmentAdmin, Status: "active"}); err != nil {
@@ -378,6 +383,7 @@ func TestMigrationMutationsCheckPermissionFirst(t *testing.T) {
 // An analysis past the actor's inspection budget inspects nothing and reports the probes and
 // flags axes unknown (inspection_unavailable); it is never an extra inspection.
 func TestMigrationAnalysisRespectsTheInspectionBudget(t *testing.T) {
+	t.Parallel()
 	h, app, _ := migrationFleet(t)
 	inspected := countInspections(h)
 	for range 30 {

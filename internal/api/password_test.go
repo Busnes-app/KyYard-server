@@ -18,6 +18,7 @@ import (
 )
 
 func TestForcedPasswordReplacement(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	ctx := context.Background()
 	oldPassword, newPassword := "TemporaryPassword123!", "ReplacementPassword456!"
@@ -134,6 +135,7 @@ func TestForcedPasswordReplacement(t *testing.T) {
 }
 
 func TestPasswordReplacementRequiresSessionAndPost(t *testing.T) {
+	t.Parallel()
 	srv, _, _ := setupTestServer(t)
 	for _, tc := range []struct {
 		method string
@@ -170,6 +172,7 @@ type resetDuringReadStore struct {
 func (s *resetDuringReadStore) Users() store.UserStore { return s.users }
 
 func TestRestrictedSessionCannotInheritClearedFlag(t *testing.T) {
+	t.Parallel()
 	_, st, cfg := setupTestServer(t)
 	ctx := context.Background()
 	u := &store.User{ID: "race", Username: "race", PasswordHash: "old", Status: "active", Role: "admin", SSOProvider: "local", MustChangePassword: true}
@@ -195,6 +198,7 @@ func TestRestrictedSessionCannotInheritClearedFlag(t *testing.T) {
 }
 
 func TestReplacementRefusesUnflaggedAndFederatedAccounts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, provider string
 		flag           bool

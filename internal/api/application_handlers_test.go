@@ -39,6 +39,7 @@ func expireDeployments(t *testing.T, cfg *config.Config) {
 }
 
 func TestApplicationImportRoutes(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	api.SetPlanInspectorForTest(s, verifiedInspector)
 	ctx := context.Background()
@@ -192,6 +193,7 @@ func TestApplicationImportRoutes(t *testing.T) {
 }
 
 func TestApplicationRevisionReplacementRoutes(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	api.SetPlanInspectorForTest(s, verifiedInspector)
 	ctx := context.Background()

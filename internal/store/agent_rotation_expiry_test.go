@@ -14,6 +14,7 @@ import (
 // An unacknowledged rotated key expires: it stops being "pending", cannot be acknowledged, and a
 // new rotation may replace it.
 func TestPendingRotationExpires(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

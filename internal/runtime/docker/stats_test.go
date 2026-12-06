@@ -15,6 +15,7 @@ import (
 
 // CPU share is a delta against the previous call; the first call has no interval and says so.
 func TestStatsComputesCPUFromDeltas(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -59,6 +60,7 @@ func TestStatsComputesCPUFromDeltas(t *testing.T) {
 // A runtime that will not answer the inspect must read as "no data", never as a container that
 // has never restarted: the difference is what tells an operator a host is crash-looping.
 func TestRestartCountIsMinusOneWhenTheRuntimeWillNotSay(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -82,6 +84,7 @@ func TestRestartCountIsMinusOneWhenTheRuntimeWillNotSay(t *testing.T) {
 // container, not one slice per request: the two calls share the budget, or the tail of the
 // list is starved the same way every cycle.
 func TestOneSlowContainerSpendsOneBudget(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/containers/json") {
@@ -112,6 +115,7 @@ func TestOneSlowContainerSpendsOneBudget(t *testing.T) {
 // A snapshot already inspects each running container; the samples that follow reuse that read
 // for the restart counter instead of inspecting again. Without one, Stats reads it itself.
 func TestStatsReusesTheSnapshotInspect(t *testing.T) {
+	t.Parallel()
 	var inspects atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

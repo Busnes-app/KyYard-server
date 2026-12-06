@@ -67,6 +67,7 @@ func fakeEngine(t *testing.T, containers int) *httptest.Server {
 }
 
 func TestSnapshotMapsAndBoundsEngineData(t *testing.T) {
+	t.Parallel()
 	srv := fakeEngine(t, 3)
 	defer srv.Close()
 	c := docker.NewHTTP(srv.Client(), srv.URL)
@@ -90,6 +91,7 @@ func TestSnapshotMapsAndBoundsEngineData(t *testing.T) {
 
 // Mounts arrive as kinds with the volume name or host path as source, capped per container.
 func TestSnapshotReportsMounts(t *testing.T) {
+	t.Parallel()
 	srv := fakeEngine(t, 3)
 	defer srv.Close()
 	snap, err := docker.NewHTTP(srv.Client(), srv.URL).Snapshot(context.Background())
@@ -115,6 +117,7 @@ func TestSnapshotReportsMounts(t *testing.T) {
 }
 
 func TestSnapshotTruncatesPastTheCap(t *testing.T) {
+	t.Parallel()
 	srv := fakeEngine(t, protocol.MaxContainers+5)
 	defer srv.Close()
 	snap, err := docker.NewHTTP(srv.Client(), srv.URL).Snapshot(context.Background())
@@ -128,6 +131,7 @@ func TestSnapshotTruncatesPastTheCap(t *testing.T) {
 
 // Against the real daemon when the socket is reachable; proves the adapter, not the fixture.
 func TestSnapshotAgainstLocalDocker(t *testing.T) {
+	t.Parallel()
 	const sock = "/var/run/docker.sock"
 	if _, err := os.Stat(sock); err != nil {
 		t.Skip("no docker socket")
@@ -143,6 +147,7 @@ func TestSnapshotAgainstLocalDocker(t *testing.T) {
 }
 
 func TestSnapshotEnrichesRunningContainers(t *testing.T) {
+	t.Parallel()
 	srv := fakeEngine(t, 3)
 	defer srv.Close()
 	snap, err := docker.NewHTTP(srv.Client(), srv.URL).Snapshot(context.Background())
@@ -162,6 +167,7 @@ func TestSnapshotEnrichesRunningContainers(t *testing.T) {
 }
 
 func TestSnapshotInspectsAtMostTheCap(t *testing.T) {
+	t.Parallel()
 	const cap = 200 // maxSnapshotInspects
 	var inspects atomic.Int32
 	srv := fakeEngine(t, cap+10)
@@ -238,6 +244,7 @@ func TestSnapshotInspectBudgetBoundsASlowDaemon(t *testing.T) {
 // Past the inspect cap, each snapshot starts where the last one stopped, so every running
 // container gets its facts within a few cycles instead of the same first 200 every time.
 func TestSnapshotRotatesPastTheCap(t *testing.T) {
+	t.Parallel()
 	srv := fakeEngine(t, 210)
 	defer srv.Close()
 	c := docker.NewHTTP(srv.Client(), srv.URL)

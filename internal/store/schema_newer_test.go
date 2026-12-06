@@ -13,6 +13,7 @@ import (
 
 // A database migrated by a newer build must not be served by this one.
 func TestOpenRefusesANewerSchema(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cfg := testdb.Config(t)
 	st, err := Open(ctx, cfg)
@@ -70,6 +71,7 @@ func TestConcurrentMigrationsApplyEachVersionOnce(t *testing.T) {
 
 // The retired SCIM groups are dropped, not left as unread identity data.
 func TestSCIMGroupTablesAreDropped(t *testing.T) {
+	t.Parallel()
 	st, err := Open(context.Background(), testdb.Config(t))
 	if err != nil {
 		t.Fatal(err)

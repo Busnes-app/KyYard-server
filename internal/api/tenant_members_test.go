@@ -11,6 +11,7 @@ import (
 )
 
 func TestMembershipRoutesEnforceScope(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

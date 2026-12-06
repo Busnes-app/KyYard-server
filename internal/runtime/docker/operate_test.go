@@ -16,6 +16,7 @@ import (
 // to the host's root-equivalent socket. It must name a container and nothing else: no extra
 // path segment, no query, whatever the caller sent.
 func TestAContainerIdentifierCannotShapeTheURL(t *testing.T) {
+	t.Parallel()
 	var paths, queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The escaped form is what went on the wire and what a router sees; URL.Path has
@@ -59,6 +60,7 @@ func TestAContainerIdentifierCannotShapeTheURL(t *testing.T) {
 // Removal refuses a running container rather than forcing it, refuses when something still
 // depends on it, and never takes the data with it.
 func TestRemovalRefusesRatherThanForces(t *testing.T) {
+	t.Parallel()
 	var methods, paths, queries []string
 	state := "running"
 	conflict := false
@@ -116,6 +118,7 @@ func TestRemovalRefusesRatherThanForces(t *testing.T) {
 // that grace before it counts as timed out: a database given two minutes to shut down is not
 // killed early, and its stop is reported as it ended.
 func TestStopKeepsTheContainersGrace(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		stopTimeout string
 		want        string

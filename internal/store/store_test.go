@@ -13,7 +13,7 @@ import (
 
 func newTestStore(t *testing.T) store.Store {
 	t.Helper()
-	st, err := store.Open(context.Background(), testdb.Config(t))
+	st, err := store.OpenMigratedForTest(t, testdb.Config(t))
 	if err != nil {
 		t.Fatalf("failed to open test store: %v", err)
 	}
@@ -26,6 +26,7 @@ func newTestStore(t *testing.T) store.Store {
 }
 
 func TestUserStoreLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 
@@ -108,6 +109,7 @@ func TestUserStoreLifecycle(t *testing.T) {
 }
 
 func TestSessionStoreLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 
@@ -151,6 +153,7 @@ func TestSessionStoreLifecycle(t *testing.T) {
 }
 
 func TestDevicePairingLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 
@@ -186,6 +189,7 @@ func TestDevicePairingLifecycle(t *testing.T) {
 }
 
 func TestAuditAndSettings(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 
@@ -217,6 +221,7 @@ func TestAuditAndSettings(t *testing.T) {
 }
 
 func TestSpendTOTPCounterRefusesReplay(t *testing.T) {
+	t.Parallel()
 	st := newTestStore(t)
 	ctx := context.Background()
 	u := &store.User{ID: "usr_t", Username: "t", Role: "user", Status: "active", SSOProvider: "local"}
@@ -242,6 +247,7 @@ func TestSpendTOTPCounterRefusesReplay(t *testing.T) {
 }
 
 func TestDeleteSettingIsIdempotent(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 

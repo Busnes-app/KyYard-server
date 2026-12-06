@@ -7,6 +7,7 @@ import (
 )
 
 func TestExecSpecBoundaries(t *testing.T) {
+	t.Parallel()
 	valid := ExecSpec{Container: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), User: "1000:1000", Argv: []string{"/bin/sh", "-c", "printf '%s' \"$HOME\""}}
 	if err := valid.Validate(); err != nil {
 		t.Fatal(err)
@@ -43,6 +44,7 @@ func TestExecSpecBoundaries(t *testing.T) {
 }
 
 func TestExecSpecPodTarget(t *testing.T) {
+	t.Parallel()
 	valid := ExecSpec{Pod: &PodTarget{Namespace: "shop", Name: "web-7d9f8b6c5-x2x4z", Container: "web", UID: testPodUID}, Argv: []string{"/bin/sh"}}
 	if err := valid.Validate(); err != nil {
 		t.Fatal(err)

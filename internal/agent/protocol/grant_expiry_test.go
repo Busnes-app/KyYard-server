@@ -8,6 +8,7 @@ import (
 )
 
 func TestGrantExpiryRequiresOtherwiseValidFields(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
 	exec := ExecOpen{Stream: "stream", Actor: "actor", Endpoint: "endpoint", Connection: make([]byte, 32), Expires: now.Add(-time.Second),
 		Spec: ExecSpec{Container: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), User: "65534", Argv: []string{"/bin/sh"}},

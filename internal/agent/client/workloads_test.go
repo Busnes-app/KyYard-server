@@ -45,6 +45,7 @@ func workloadOptions() *Options {
 // that can open a pod terminal says pod.exec; neither appears without its runtime call, and a
 // Docker agent never names them.
 func TestHelloCapabilitiesForWorkloads(t *testing.T) {
+	t.Parallel()
 	caps := helloCapabilities(workloadOptions())
 	if !slices.Contains(caps, protocol.CapabilityKubernetesWorkloads) || !slices.Contains(caps, protocol.CapabilityKubernetesWorkloadsRun) || !slices.Contains(caps, protocol.CapabilityPodExec) || !protocol.CapabilitiesFit(protocol.RuntimeKubernetes, caps) {
 		t.Fatalf("cluster %v", caps)
@@ -75,6 +76,7 @@ func TestHelloCapabilitiesForWorkloads(t *testing.T) {
 // A cluster agent answers a configuration grant for a workload with the workload's read; a
 // UID-shaped (inspection) target is not a configuration read and comes back unavailable.
 func TestClusterConfigurationReadsTheWorkload(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	var asked protocol.InspectionTarget
 	opts := workloadOptions()
@@ -131,6 +133,7 @@ func TestClusterConfigurationReadsTheWorkload(t *testing.T) {
 // workload.apply runs through the deployment slot like deployment.apply and answers
 // deployment.result; the values it carried are cleared after the run.
 func TestWorkloadApplyAnswersADeploymentResult(t *testing.T) {
+	t.Parallel()
 	var seen protocol.WorkloadApply
 	started := false
 	opts := workloadOptions()
@@ -165,6 +168,7 @@ func TestWorkloadApplyAnswersADeploymentResult(t *testing.T) {
 // An apply for another endpoint, an invalid one, or one sent to a Docker agent is refused and
 // never runs.
 func TestWorkloadApplyRefusals(t *testing.T) {
+	t.Parallel()
 	ran := false
 	opts := workloadOptions()
 	opts.ApplyWorkload = func(context.Context, protocol.WorkloadApply, func()) protocol.DeploymentResult {
@@ -210,6 +214,7 @@ func TestWorkloadApplyRefusals(t *testing.T) {
 // A pod exec grant reaches only a cluster agent, and a container grant only a Docker agent: the
 // other shape is a protocol error before any runtime call.
 func TestExecTargetMatchesTheRuntime(t *testing.T) {
+	t.Parallel()
 	pod := execRequest()
 	pod.Spec = protocol.ExecSpec{Pod: &protocol.PodTarget{Namespace: "shop", Name: "web-7c9", Container: "web", UID: "11111111-2222-4333-8444-555555555555"}, Argv: []string{"/bin/sh"}}
 	for _, c := range []struct {

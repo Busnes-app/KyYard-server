@@ -22,6 +22,7 @@ import (
 // identity, and its result releases the instance and marks the application removed. A result
 // that reports identities is not a removal and leaves the row unknown.
 func TestRemovalOverTheAgentSocket(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -211,6 +212,7 @@ func TestRemovalOverTheAgentSocket(t *testing.T) {
 // destroys containers only a platform administrator may: an organization administrator is
 // refused 403 with no row and no frame.
 func TestRemovalOnLocalDockerNeedsPlatformAdmin(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

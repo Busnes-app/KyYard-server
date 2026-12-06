@@ -25,6 +25,7 @@ func workloadAnswer() ContainerInspection {
 
 // A target has exactly one shape per runtime, and a grant is checked against the agent's.
 func TestInspectionTargetShapePerRuntime(t *testing.T) {
+	t.Parallel()
 	docker := InspectionTarget{ContainerID: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), CreatedUnix: 1700000000}
 	both := docker
 	both.Workload = workloadTarget().Workload
@@ -67,6 +68,7 @@ func TestInspectionTargetShapePerRuntime(t *testing.T) {
 // A cluster answer carries a bounded WorkloadStatus and no Docker field; a Docker answer never
 // carries a WorkloadStatus.
 func TestWorkloadAnswerValidation(t *testing.T) {
+	t.Parallel()
 	target := workloadTarget()
 	if err := workloadAnswer().Validate(target, time.Now(), false); err != nil {
 		t.Fatal(err)
@@ -141,6 +143,7 @@ func TestWorkloadAnswerValidation(t *testing.T) {
 
 // kubernetes.inspect is a cluster capability; a Docker hello naming it is refused.
 func TestCapabilitiesFitKubernetesInspect(t *testing.T) {
+	t.Parallel()
 	if CapabilityKubernetesInspect != "kubernetes.inspect" {
 		t.Fatal("the wire vocabulary changed")
 	}

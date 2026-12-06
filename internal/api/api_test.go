@@ -3,6 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	crand "crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/Busnes-app/ky-primitives/keyfile"
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/ky-primitives/recoveryclient"
 	"github.com/Busnes-app/ky-primitives/recoverykey"
 	"github.com/Busnes-app/ky-primitives/totp"
@@ -37,9 +37,67 @@ func setupTestServer(t *testing.T) (*api.Server, store.Store, *config.Config) {
 	return setupTestServerWith(t, nil)
 }
 
+func randomBytes(t *testing.T, n int) []byte {
+	t.Helper()
+	b := make([]byte, n)
+	if _, err := crand.Read(b); err != nil {
+		t.Fatalf("random bytes: %v", err)
+	}
+	return b
+}
+
+// newTestConfig constructs the default server configuration rooted at dataDir without
+// mutating process environment variables, so tests using setupTestServer can run in parallel.
+func newTestConfig(t *testing.T, dataDir string) *config.Config {
+	t.Helper()
+	trustedProxies, err := config.ParseTrustedProxies(strings.TrimSpace(os.Getenv("KY_TRUSTED_PROXIES")))
+	if err != nil {
+		t.Fatalf("parse KY_TRUSTED_PROXIES: %v", err)
+	}
+	return &config.Config{
+		Server: config.ServerConfig{
+			DockerSocket: "/var/run/docker.sock",
+			Host:         "127.0.0.1",
+			Port:         config.DefaultPort,
+			AppURL:       fmt.Sprintf("http://localhost:%d", config.DefaultPort),
+			AppName:      config.DefaultAppName,
+			AgentImage:   strings.TrimSpace(os.Getenv("KY_AGENT_IMAGE")),
+			ReadTimeout:  15 * time.Second,
+			WriteTimeout: 15 * time.Second,
+		},
+		Database: config.DatabaseConfig{
+			Driver:          "sqlite",
+			DataDir:         dataDir,
+			DiskBudget:      config.DefaultSQLiteDiskBudget,
+			MaxOpenConns:    25,
+			MaxIdleConns:    5,
+			ConnMaxLifetime: 15 * time.Minute,
+		},
+		Security: config.SecurityConfig{
+			SessionSecret:  hex.EncodeToString(randomBytes(t, 32)),
+			EncryptionKey:  randomBytes(t, 32),
+			InstanceKey:    randomBytes(t, 32),
+			SessionTTL:     7 * 24 * time.Hour,
+			TrustedProxies: trustedProxies,
+		},
+		Backup: config.BackupConfig{
+			Keep:            7,
+			DepositInterval: 24 * time.Hour,
+		},
+		Captcha: config.CaptchaConfig{
+			Provider:      "none", // disable captcha for unit test speed
+			DifficultyPoW: config.DefaultPoWDifficulty,
+		},
+	}
+}
+
 // setupTestServerWith lets a test settle storage bounds before the store opens, so nothing
 // mutates a shared limit while sockets are live.
 func setupTestServerWith(t *testing.T, tune func(*config.Config)) (*api.Server, store.Store, *config.Config) {
+	return setupTestServerOpts(t, false, tune)
+}
+
+func setupTestServerOpts(t *testing.T, forceSQLite bool, tune func(*config.Config)) (*api.Server, store.Store, *config.Config) {
 	t.Helper()
 	// Keep Unix socket paths within sun_path even with a long disk-backed TMPDIR.
 	dir, err := os.MkdirTemp("", "yard-api-")
@@ -47,18 +105,27 @@ func setupTestServerWith(t *testing.T, tune func(*config.Config)) (*api.Server, 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	t.Setenv("KY_DATA_DIR", dir)
-	cfg, _ := config.LoadFromEnv()
-	db := testdb.Config(t)
+	cfg := newTestConfig(t, dir)
+	var db config.DatabaseConfig
+	if forceSQLite {
+		db = config.DatabaseConfig{
+			Driver: "sqlite",
+			DSN:    filepath.Join(t.TempDir(), "test.db"),
+		}
+	} else {
+		db = testdb.Config(t)
+	}
 	db.DataDir = cfg.Database.DataDir // testdb only picks the backend; keep the temp data dir
 	if db.Driver == "sqlite" {
+		db.DiskBudget = config.DefaultSQLiteDiskBudget
 		copyMigratedSQLite(t, db.DSN)
+	} else {
+		db.DiskBudget = 2 << 30
 	}
 	cfg.Database = db
 	if tune != nil {
 		tune(cfg)
 	}
-	cfg.Captcha.Provider = "none" // disable captcha for unit test speed
 
 	st, err := store.Open(context.Background(), cfg.Database)
 	if err != nil {
@@ -74,7 +141,7 @@ func TestAuthAndSessionEndpoints(t *testing.T) {
 	srv, st, _ := setupTestServer(t)
 
 	// Create test user
-	passHash, _ := password.Hash("SuperSecretPass123!")
+	passHash := cachedPasswordHash(t, "SuperSecretPass123!")
 	user := &store.User{
 		ID:           "usr_alice",
 		Username:     "alice",
@@ -184,7 +251,7 @@ func TestLoginRejectsUnparseableStoredHash(t *testing.T) {
 
 func TestInactiveAccountInvalidatesSession(t *testing.T) {
 	srv, st, _ := setupTestServer(t)
-	hash, _ := password.Hash("SuperSecretPass123!")
+	hash := cachedPasswordHash(t, "SuperSecretPass123!")
 	user := &store.User{ID: "usr_inactive", Username: "inactive", PasswordHash: hash, Role: "admin", Status: "active", SSOProvider: "local"}
 	if err := st.Users().CreateUser(context.Background(), user); err != nil {
 		t.Fatal(err)
@@ -571,7 +638,7 @@ func TestMFAPerAccountWindow(t *testing.T) {
 	srv, st, _ := setupTestServer(t)
 	ctx := context.Background()
 
-	passHash, _ := password.Hash("SuperSecretPass123!")
+	passHash := cachedPasswordHash(t, "SuperSecretPass123!")
 	if err := st.Users().CreateUser(ctx, &store.User{
 		ID: "usr_carol", Username: "carol", Email: "carol@busnes.app",
 		PasswordHash: passHash, Role: "user", Status: "active", SSOProvider: "local",
@@ -693,7 +760,7 @@ func TestLimiterFallsBackWhenTheChainIsAllTrusted(t *testing.T) {
 func TestSessionIPIgnoresForgedForwardedFor(t *testing.T) {
 	srv, st, _ := setupTestServer(t)
 
-	hash, _ := password.Hash("SuperSecretPass123!")
+	hash := cachedPasswordHash(t, "SuperSecretPass123!")
 	if err := st.Users().CreateUser(context.Background(), &store.User{
 		ID: "usr_dave", Username: "dave", PasswordHash: hash,
 		Role: "user", Status: "active", SSOProvider: "local",
@@ -781,8 +848,7 @@ func storePairing(t *testing.T, cfg *config.Config, st store.Store, url, token s
 // only the SQLite path can. The Postgres CI job would otherwise (correctly) refuse them.
 func setupSQLiteServer(t *testing.T) (*api.Server, store.Store, *config.Config) {
 	t.Helper()
-	t.Setenv("KY_TEST_POSTGRES_DSN", "")
-	return setupTestServer(t)
+	return setupTestServerOpts(t, true, nil)
 }
 
 func TestDepositRequiresAPairing(t *testing.T) {

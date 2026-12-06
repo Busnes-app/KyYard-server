@@ -58,6 +58,7 @@ func putAdoptionSnapshot(t *testing.T, st *SQLStore, endpoint string, snapshot p
 	}
 }
 func TestAdoptionPinsResourcesAndReleasePreservesRuntime(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -115,6 +116,7 @@ func TestAdoptionPinsResourcesAndReleasePreservesRuntime(t *testing.T) {
 	}
 }
 func TestAdoptionRefusesStalePartialChangedOrForeignTargets(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -157,6 +159,7 @@ func TestAdoptionRefusesStalePartialChangedOrForeignTargets(t *testing.T) {
 	}
 }
 func TestAdoptionConcurrentOwnershipAndAuditRollback(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _ := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -213,6 +216,7 @@ func TestAdoptionConcurrentOwnershipAndAuditRollback(t *testing.T) {
 }
 
 func TestAdoptionCannotCrossEnvironmentOrClaimReplacement(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

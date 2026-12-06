@@ -123,6 +123,7 @@ func newFake(result error) *fakeStreamer {
 }
 
 func TestPodExecEchoesAndReportsTheExitCode(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		result error
@@ -174,6 +175,7 @@ func TestPodExecEchoesAndReportsTheExitCode(t *testing.T) {
 }
 
 func TestPodExecResizeReachesTheQueue(t *testing.T) {
+	t.Parallel()
 	f := newFake(nil)
 	f.block = true
 	c, _ := execClient(t, f, execPod(nil))
@@ -205,6 +207,7 @@ func TestPodExecResizeReachesTheQueue(t *testing.T) {
 }
 
 func TestPodExecCloseUnblocksReadAndWrite(t *testing.T) {
+	t.Parallel()
 	// An exit status arriving on a stream we cancelled is not believed.
 	f := newFake(exec.CodeExitError{Err: errors.New("command terminated with exit code 0"), Code: 0})
 	f.block = true
@@ -238,6 +241,7 @@ func TestPodExecCloseUnblocksReadAndWrite(t *testing.T) {
 }
 
 func TestPodExecNilAfterCloseIsUnknown(t *testing.T) {
+	t.Parallel()
 	f := newFake(nil)
 	f.block = true
 	c, _ := execClient(t, f, execPod(nil))
@@ -250,6 +254,7 @@ func TestPodExecNilAfterCloseIsUnknown(t *testing.T) {
 }
 
 func TestPodExecTransportErrorHasNoExitCode(t *testing.T) {
+	t.Parallel()
 	f := newFake(errors.New("stream reset"))
 	c, _ := execClient(t, f, execPod(nil))
 	s, err := c.OpenExec(context.Background(), execSpec())
@@ -272,6 +277,7 @@ func TestPodExecTransportErrorHasNoExitCode(t *testing.T) {
 // Each deadline closes the session with its reason. A stream whose setup never completes is
 // closed by the setup budget; one that attached outlives it.
 func TestPodExecDeadlinesClose(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name                  string
 		setup, idle, lifetime time.Duration
@@ -307,6 +313,7 @@ func TestPodExecDeadlinesClose(t *testing.T) {
 }
 
 func TestPodExecInputResetsTheIdleDeadline(t *testing.T) {
+	t.Parallel()
 	f := newFake(nil)
 	c, _ := execClient(t, f, execPod(nil))
 	s, err := c.openExec(context.Background(), execSpec(), callBudget, 300*time.Millisecond, time.Hour)
@@ -349,6 +356,7 @@ func waitStopped(t *testing.T, s interface {
 }
 
 func TestPodExecRefusals(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		pod  *corev1.Pod
@@ -384,6 +392,7 @@ func TestPodExecRefusals(t *testing.T) {
 // own grant for create pods/exec on that pod (a SelfSubjectAccessReview); each refusal is its
 // fixed error, and the executor is never built.
 func TestPodExecGates(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		level   string
@@ -424,6 +433,7 @@ func TestPodExecGates(t *testing.T) {
 }
 
 func TestPodExecUnavailableWithoutAClusterConfig(t *testing.T) {
+	t.Parallel()
 	c := NewFromClientset(fake.NewSimpleClientset(execPod(nil)))
 	if _, err := c.OpenExec(context.Background(), execSpec()); !errors.Is(err, ErrExecUnavailable) {
 		t.Fatalf("err %v", err)
@@ -500,6 +510,7 @@ func TestPodExecOnARealCluster(t *testing.T) {
 // Each Pod Security baseline control, broken once, is refused with its own detail word; a pod
 // using only what baseline allows passes.
 func TestBaselineViolation(t *testing.T) {
+	t.Parallel()
 	sc := func(mutate func(*corev1.SecurityContext)) func(*corev1.Pod) {
 		return func(p *corev1.Pod) {
 			p.Spec.Containers[1].SecurityContext = &corev1.SecurityContext{}
@@ -583,6 +594,7 @@ func TestBaselineViolation(t *testing.T) {
 // A privileged pod predating its namespace's baseline label is refused with pod_security before
 // the access review, and the executor is never built.
 func TestPodExecRefusesANonBaselinePod(t *testing.T) {
+	t.Parallel()
 	cs := execCluster(execPod(func(p *corev1.Pod) {
 		p.Spec.Containers[0].SecurityContext = &corev1.SecurityContext{Privileged: ptr(true)}
 	}), "baseline", true)

@@ -16,6 +16,7 @@ import (
 
 // Metrics frames land as bounded samples readable only inside the organization.
 func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
+	t.Parallel()
 	// The subject is the behaviour at the ceiling, not its height: a hundred thousand rows
 	// costs minutes against PostgreSQL and proves nothing a hundred do not.
 	s, st, cfg := setupTestServerWith(t, func(c *config.Config) { c.Database.SampleCeiling = 100 })
@@ -154,6 +155,7 @@ func fillSamples(t *testing.T, dbCfg config.DatabaseConfig, endpointID string, n
 // When storage runs short the fleet must stay visible: metrics go first, inventory only if
 // that was not enough, and heartbeats, endpoint state and the audit trail never.
 func TestTelemetryBacksOffUnderRetentionPressure(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -227,6 +229,7 @@ func TestTelemetryBacksOffUnderRetentionPressure(t *testing.T) {
 // The hourly summary is a separate route from the raw samples, so a caller knows which
 // resolution it asked for, and it is scoped exactly as the raw one is.
 func TestContainerRollupsAreServedAndScoped(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

@@ -45,6 +45,7 @@ func inspectionReply(req protocol.InspectionOpen) protocol.InspectionResult {
 	return protocol.InspectionResult{Request: req.Request, Status: "ok", Result: &protocol.ContainerInspection{Target: req.Target, ObservedAt: time.Now(), State: "running", RestartPolicy: "no", NetworkMode: "bridge", ImagePlatform: protocol.ImagePlatform{OS: "linux", Architecture: "amd64"}, Ports: []protocol.Port{}, Unsupported: []string{}, ConfigurationVerified: true}}
 }
 func TestInspectionAPIReadOnlyAndScoped(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixture(t)
 	path := strings.TrimSuffix(f.path(), "exec") + "inspection"
 	for _, tc := range []struct {
@@ -81,6 +82,7 @@ func TestInspectionAPIReadOnlyAndScoped(t *testing.T) {
 	}
 }
 func TestInspectionAPIDeniesRevokedReaderAndDisconnectedAgent(t *testing.T) {
+	t.Parallel()
 	for _, revoke := range []bool{true, false} {
 		t.Run(map[bool]string{true: "membership", false: "disconnect"}[revoke], func(t *testing.T) {
 			f := inspectionFixture(t)
@@ -107,6 +109,7 @@ func TestInspectionAPIDeniesRevokedReaderAndDisconnectedAgent(t *testing.T) {
 	}
 }
 func TestInspectionAPIRefusesUntrustedResult(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"identity", "verified", "state", "unknown_field"} {
 		t.Run(bad, func(t *testing.T) {
 			f := inspectionFixture(t)
@@ -143,6 +146,7 @@ func TestInspectionAPIRefusesUntrustedResult(t *testing.T) {
 }
 
 func TestInspectionAPIRefusesChangedInventoryAndUnsupportedAgent(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixture(t)
 	response := beginInspection(f)
 	req := inspectionGrant(t, f)
@@ -159,6 +163,7 @@ func TestInspectionAPIRefusesChangedInventoryAndUnsupportedAgent(t *testing.T) {
 	}
 }
 func TestInspectionAPICancellation(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixture(t)
 	ctx, cancel := context.WithCancel(f.ctx)
 	defer cancel()
@@ -183,6 +188,7 @@ func TestInspectionAPICancellation(t *testing.T) {
 // The server validates health against what the answering agent advertised: required and bounded
 // from a container.inspect.health agent, absent from an older one (docs/agent-protocol.md).
 func TestInspectionAPIChecksHealthAgainstTheCapability(t *testing.T) {
+	t.Parallel()
 	withHealth := []string{"container.inspect", "container.inspect.health"}
 	for _, tc := range []struct {
 		name         string

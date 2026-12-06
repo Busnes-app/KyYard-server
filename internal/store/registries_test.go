@@ -47,6 +47,7 @@ func auditCount(t *testing.T, st *SQLStore, action, result string) (n int) {
 func ptr(s string) *string { return &s }
 
 func TestRegistryCredentialIsWriteOnly(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -116,6 +117,7 @@ func TestRegistryCredentialIsWriteOnly(t *testing.T) {
 }
 
 func TestRegistryInputValidation(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -156,6 +158,7 @@ func TestRegistryInputValidation(t *testing.T) {
 
 // allow_private needs the operator's KY_REGISTRY_ALLOW_PRIVATE; without it nothing is written.
 func TestPrivateRegistriesNeedTheOperatorOptIn(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -189,6 +192,7 @@ func TestPrivateRegistriesNeedTheOperatorOptIn(t *testing.T) {
 }
 
 func TestRegistryRoles(t *testing.T) {
+	t.Parallel()
 	st, admin, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -257,6 +261,7 @@ func TestRegistryRoles(t *testing.T) {
 }
 
 func TestRegistryPolicyAndResolution(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -307,6 +312,7 @@ func TestRegistryPolicyAndResolution(t *testing.T) {
 
 // Ciphertext is bound to its organization and row: moved elsewhere, it does not decrypt.
 func TestRegistryCredentialIsBoundToItsRow(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -330,6 +336,7 @@ func TestRegistryCredentialIsBoundToItsRow(t *testing.T) {
 }
 
 func TestRegistriesAreOrganizationScoped(t *testing.T) {
+	t.Parallel()
 	st, a, key := registryFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

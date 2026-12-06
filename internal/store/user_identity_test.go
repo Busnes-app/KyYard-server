@@ -10,6 +10,7 @@ import (
 )
 
 func TestIdentityUpdateKeepsConcurrentCredentialWrites(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	if err := st.Users().CreateUser(ctx, &store.User{ID: "u", Username: "u", PasswordHash: "old", Role: "user", Status: "active", SSOProvider: "local", RecoveryCodesHash: "codes-1"}); err != nil {
@@ -44,6 +45,7 @@ func TestIdentityUpdateKeepsConcurrentCredentialWrites(t *testing.T) {
 }
 
 func TestOnlyLocalAccountChangesKeepAnOrganizationAdministrator(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()

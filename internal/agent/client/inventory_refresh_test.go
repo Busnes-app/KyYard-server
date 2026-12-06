@@ -13,6 +13,7 @@ import (
 )
 
 func TestInventoryRefreshAndMutationPublishBeforeResult(t *testing.T) {
+	t.Parallel()
 	host, st, jar, id, dir := approvedAgent(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

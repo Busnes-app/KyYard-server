@@ -5,8 +5,30 @@ import (
 	"database/sql"
 	"errors"
 	"sync"
+	"testing"
 	"time"
+
+	"github.com/Busnes-app/kyyard-server/internal/config"
+	"github.com/Busnes-app/kyyard-server/internal/testdb"
 )
+
+var sqliteTemplate testdb.SQLiteTemplate
+
+// OpenMigratedForTest opens a test store, seeding SQLite from a once-per-process
+// migrated template instead of replaying every schema migration per test.
+func OpenMigratedForTest(t *testing.T, cfg config.DatabaseConfig) (Store, error) {
+	t.Helper()
+	if cfg.Driver == "sqlite" {
+		sqliteTemplate.Copy(t, cfg.DSN, func(dsn string) error {
+			st, err := Open(context.Background(), config.DatabaseConfig{Driver: "sqlite", DSN: dsn})
+			if err != nil {
+				return err
+			}
+			return st.Close()
+		})
+	}
+	return Open(context.Background(), cfg)
+}
 
 // SetPairingCodeSourceForTest pins the six-digit draw to src. Calls are serialised, so src
 // may keep a plain counter while concurrent mints draw.

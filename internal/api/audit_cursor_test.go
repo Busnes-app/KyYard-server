@@ -12,6 +12,7 @@ import (
 )
 
 func TestAuditCursorContract(t *testing.T) {
+	t.Parallel()
 	s, st, cookie, csrf, org := tenantAdminFixture(t)
 	ctx := context.Background()
 	bearer := pairAndClaim(t, s, cookie, csrf, org)

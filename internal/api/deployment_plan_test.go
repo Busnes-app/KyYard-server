@@ -125,6 +125,7 @@ var inspecting = []string{protocol.CapabilityDeploymentApply, protocol.Capabilit
 // The plan inspects each mapped service's container one at a time, in plan order, all under
 // the plan's budget.
 func TestPlanInspectsEachMappedServiceInTurn(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web", "db")
 	var mu sync.Mutex
 	var seen []protocol.InspectionTarget
@@ -158,6 +159,7 @@ func TestPlanInspectsEachMappedServiceInTurn(t *testing.T) {
 
 // A plan's inspections share one inspection attempt, however many services it maps.
 func TestPlanCountsOneInspectionAttempt(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web", "db")
 	var mu sync.Mutex
 	calls := 0
@@ -189,6 +191,7 @@ func TestPlanCountsOneInspectionAttempt(t *testing.T) {
 
 // Without container.inspect nothing is inspected, no attempt is spent, and the store names why.
 func TestPlanSkipsInspectionWithoutTheCapability(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, []string{protocol.CapabilityDeploymentApply}, "web")
 	api.SetPlanInspectorForTest(h.s, func(_ context.Context, target protocol.InspectionTarget) (protocol.ContainerInspection, error) {
 		t.Error("inspected without container.inspect")
@@ -205,6 +208,7 @@ func TestPlanSkipsInspectionWithoutTheCapability(t *testing.T) {
 
 // Inspections are the server's to gather: a client cannot hand one in (Review Focus 1).
 func TestPlanRefusesClientSuppliedInspections(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	forged := `,"inspections":{"` + h.targets[0].ContainerID + `":{"configuration_verified":true,"unsupported":[]}}}`
@@ -213,6 +217,7 @@ func TestPlanRefusesClientSuppliedInspections(t *testing.T) {
 
 // Pinned images are the rollback's to set: a client cannot hand them in.
 func TestPlanRefusesClientSuppliedPins(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	for _, key := range []string{"pin_images", "PinImages"} {
@@ -224,6 +229,7 @@ func TestPlanRefusesClientSuppliedPins(t *testing.T) {
 // Over a real agent socket the plan sends one grant per mapped container, expiring within the
 // plan budget, and plans on the agent's answer.
 func TestPlanInspectsOverTheAgentSocket(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	httpSrv := httptest.NewServer(h.s)
 	defer httpSrv.Close()
@@ -261,6 +267,7 @@ func ptr[T any](v T) *T { return &v }
 // An update plan inspects before it takes a registry slot, so slow agents cannot hold the
 // organization's registry slots for the inspection budget.
 func TestPlanUpdateInspectsBeforeTakingARegistrySlot(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	inspected := false
 	api.SetPlanInspectorForTest(h.s, func(_ context.Context, target protocol.InspectionTarget) (protocol.ContainerInspection, error) {
@@ -286,6 +293,7 @@ func TestPlanUpdateInspectsBeforeTakingARegistrySlot(t *testing.T) {
 // answered grant is never cancelled, and one left unanswered is cancelled when the plan's
 // budget runs out, after which the plan returns without asking about the rest.
 func TestPlanInspectionBudgetCancelsTheUnansweredGrant(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web", "db", "cache")
 	api.SetPlanInspectorForTest(h.s, nil)
 	httpSrv := httptest.NewServer(h.s)
@@ -405,6 +413,7 @@ func grant(t *testing.T, ctx context.Context, sock *agentSocket) protocol.Inspec
 
 // What the live inspection reports refuses the plan, and the refusal names the service.
 func TestPlanRefusesOnTheLiveInspection(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	for name, tc := range map[string]struct {
 		inspect     func(context.Context, protocol.InspectionTarget) (protocol.ContainerInspection, error)
@@ -436,6 +445,7 @@ func TestPlanRefusesOnTheLiveInspection(t *testing.T) {
 
 // With no agent connected the plan is refused as uninspected, never planned blind.
 func TestPlanRefusesWhenTheAgentIsOffline(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	if b := h.refused(t); !slices.Equal(b.Blockers, []string{"inspection_unavailable"}) || len(b.Services) != 1 || b.Services[0].Name != "web" {
 		t.Fatalf("offline: %+v", b)
@@ -445,6 +455,7 @@ func TestPlanRefusesWhenTheAgentIsOffline(t *testing.T) {
 // An agent that never answers holds the plan no longer than the budget: the plan is refused and
 // the abandoned grant is cancelled on the agent (Review Focus 2).
 func TestPlanRefusesWhenTheAgentNeverAnswers(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	sock, ctx := h.online(t, inspecting)
 	start := time.Now()
@@ -466,6 +477,7 @@ func TestPlanRefusesWhenTheAgentNeverAnswers(t *testing.T) {
 // inspection_unavailable on top, whatever the inspection said. The API still inspects, because
 // the preflight it reads is the latest revision's and the plan may be for an earlier one.
 func TestPlanNamesOnlyTheRealBlockersForABlockedPreflight(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.snapshot.Containers[0].Mounts = nil // an agent that did not report mounts
@@ -484,6 +496,7 @@ func TestPlanNamesOnlyTheRealBlockersForABlockedPreflight(t *testing.T) {
 // list. The plan asks it nothing and names the upgrade; an agent advertising the verdict but
 // answering the old way is refused as unavailable, never verified (Review Focus 5).
 func TestPlanRefusesAnOlderAgentsInspection(t *testing.T) {
+	t.Parallel()
 	t.Run("no verdict capability", func(t *testing.T) {
 		h := newPlanHost(t, []string{protocol.CapabilityDeploymentApply, protocol.CapabilityContainerInspect}, "web")
 		api.SetPlanInspectorForTest(h.s, func(_ context.Context, target protocol.InspectionTarget) (protocol.ContainerInspection, error) {

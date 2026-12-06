@@ -16,6 +16,7 @@ import (
 // so plainly: this pull sends none (a deployment does), and an operator should learn that from
 // the outcome rather than guess at a generic failure.
 func TestPullReportsWhatActuallyHappened(t *testing.T) {
+	t.Parallel()
 	var status int
 	var body string
 	var gotQuery, gotTag string
@@ -92,6 +93,7 @@ func TestPullReportsWhatActuallyHappened(t *testing.T) {
 // A tag is a label the host reassigns. A removal decided against one image must not destroy
 // whatever the tag points at when the agent gets round to it.
 func TestRemovingAnImageChecksItIsStillTheSameImage(t *testing.T) {
+	t.Parallel()
 	const digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	var present string
 	var deleted []string
@@ -154,6 +156,7 @@ func TestRemovingAnImageChecksItIsStillTheSameImage(t *testing.T) {
 // An image a container still uses is refused rather than forced: forcing would leave running
 // containers pointing at something that is no longer there.
 func TestRemovingAnImageInUseIsRefused(t *testing.T) {
+	t.Parallel()
 	const digest = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
 	var status int
 	var path string

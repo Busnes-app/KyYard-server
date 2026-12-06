@@ -6,6 +6,7 @@ import (
 )
 
 func TestStaticServiceIPBoundary(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	for _, ip := range []string{"10.96.0.40", "fd00::40"} {
 		r := goodKubernetesDeployment(now)

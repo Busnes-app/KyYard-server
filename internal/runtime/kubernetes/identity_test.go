@@ -25,6 +25,7 @@ func testIdentity(endpoint string, generation uint64) *client.Identity {
 // The first save creates the Secret, later saves update it in place, and a load returns what
 // was saved; an absent Secret is a never-enrolled agent.
 func TestSecretIdentityStoreCreatesThenUpdates(t *testing.T) {
+	t.Parallel()
 	c, cs := cluster(t)
 	store, err := NewSecretIdentityStore(c, "kyyard-agent", "kyyard-agent-identity")
 	if err != nil {
@@ -69,6 +70,7 @@ func TestSecretIdentityStoreCreatesThenUpdates(t *testing.T) {
 // One conflicting write is retried; a second is ErrIdentityConflict, and so is a Secret that
 // already holds another endpoint's identity, which is never overwritten.
 func TestSecretIdentityStoreConflicts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		conflicts int
@@ -141,6 +143,7 @@ func resourceVersions(cs *fake.Clientset) {
 // Two agents holding one identity: the one that loaded earlier and writes an older generation
 // stops instead of rolling the counter back.
 func TestSecretIdentityStoreStaleWriterStops(t *testing.T) {
+	t.Parallel()
 	c, cs := cluster(t)
 	resourceVersions(cs)
 	a, _ := NewSecretIdentityStore(c, "kyyard-agent", "kyyard-agent-identity")

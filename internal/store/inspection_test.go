@@ -8,6 +8,7 @@ import (
 )
 
 func TestInspectionTargetScopeIdentityAndFreshness(t *testing.T) {
+	t.Parallel()
 	st, a, _, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -52,6 +53,7 @@ func TestInspectionTargetScopeIdentityAndFreshness(t *testing.T) {
 // A container adopted while its configuration was being read is refused when the read is
 // recorded, in the same transaction.
 func TestConfigurationReadRefusesAContainerAdoptedMeanwhile(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

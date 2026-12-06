@@ -19,6 +19,7 @@ import (
 )
 
 func TestSSOLinkRequiresBothIdentitiesAndKeepsTheLocalAccount(t *testing.T) {
+	t.Parallel()
 	var challenge string
 	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

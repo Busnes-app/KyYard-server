@@ -19,6 +19,7 @@ import (
 // the resources it replaced, and a socket that ends first leaves the row unknown. Resolved
 // values reach the agent and nobody else.
 func TestApplyDeploymentOverTheAgentSocket(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	api.SetPlanInspectorForTest(s, verifiedInspector)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -327,6 +328,7 @@ func TestApplyDeploymentOverTheAgentSocket(t *testing.T) {
 // plan: the applying row becomes unknown with the fixed detail and one refused audit row under
 // the plan's correlation ID. The genuine result still settles it afterwards.
 func TestApplyRefusesAForeignRequestID(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	sock, ctx := h.online(t, inspecting)

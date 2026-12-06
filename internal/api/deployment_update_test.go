@@ -25,6 +25,7 @@ import (
 // checks, outlives WriteTimeout, and applies only to an agent that advertises deployment.pull.
 // The stored credential reaches the agent's frame and no HTTP body.
 func TestPlanUpdateThroughTheRegistry(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	api.SetPlanInspectorForTest(s, verifiedInspector)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

@@ -52,6 +52,7 @@ func removalRequest(services ...string) protocol.RemovalRequest {
 // A first apply creates the claim after the Service and before the workload and mounts it; a second
 // apply finds it owned and unchanged and writes nothing to it.
 func TestDeployCreatesAClaimOnce(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	res := c.Deploy(context.Background(), claimRequest("fast"), func() {})
 	if res.Outcome != protocol.OutcomeSucceeded || res.Validate() != nil {
@@ -84,6 +85,7 @@ func TestDeployCreatesAClaimOnce(t *testing.T) {
 // A claim planned with the cluster default keeps whatever class the cluster assigned: the next
 // apply is not claim_immutable.
 func TestDeployClaimDefaultClassIsStable(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false, ownedClaim(ptr("standard"), "10Gi"))
 	res := c.Deploy(context.Background(), claimRequest(""), func() {})
 	if res.Outcome != protocol.OutcomeSucceeded || slices.Contains(writes(cs), "create persistentvolumeclaims") {
@@ -94,6 +96,7 @@ func TestDeployClaimDefaultClassIsStable(t *testing.T) {
 // A claim someone else holds under the planned name, or this instance's claim of another class,
 // size or access mode, stops the run at the precondition with nothing written.
 func TestDeployClaimPreconditions(t *testing.T) {
+	t.Parallel()
 	foreign := ownedClaim(ptr("fast"), "10Gi")
 	foreign.Labels = map[string]string{"app.kubernetes.io/managed-by": "Helm"}
 	many := ownedClaim(ptr("fast"), "10Gi")
@@ -129,6 +132,7 @@ func TestDeployClaimPreconditions(t *testing.T) {
 // A claim that appears between the precondition and the create is taken when it is this
 // instance's and as planned, and refused otherwise.
 func TestDeployClaimRace(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		appears *corev1.PersistentVolumeClaim
 		code    string
@@ -161,6 +165,7 @@ func TestDeployClaimRace(t *testing.T) {
 // A claim labelled for a service outside the removal's own list is still reported, under a
 // service step of its own.
 func TestRemoveRetainsClaims(t *testing.T) {
+	t.Parallel()
 	claim := func(service, name, size string) *corev1.PersistentVolumeClaim {
 		m := owned(service)
 		m.Name = name
@@ -211,6 +216,7 @@ func TestRemoveRetainsClaims(t *testing.T) {
 
 // The snapshot reports StorageClasses by name, the default one marked by either annotation.
 func TestSnapshotReadsStorageClasses(t *testing.T) {
+	t.Parallel()
 	c, _ := cluster(t,
 		&storagev1.StorageClass{ObjectMeta: metav1.ObjectMeta{Name: "standard", Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}}, Provisioner: "rancher.io/local-path"},
 		&storagev1.StorageClass{ObjectMeta: metav1.ObjectMeta{Name: "legacy", Annotations: map[string]string{"storageclass.beta.kubernetes.io/is-default-class": "true"}}, Provisioner: "x"},
@@ -230,6 +236,7 @@ func TestSnapshotReadsStorageClasses(t *testing.T) {
 // Pending claim (no provisioner, no default class) is why the pod never scheduled. A Bound claim
 // adds nothing.
 func TestDeployRolloutTimeoutNamesAnUnboundClaim(t *testing.T) {
+	t.Parallel()
 	for phase, want := range map[corev1.PersistentVolumeClaimPhase]string{
 		corev1.ClaimPending: "progressing=ReplicaSetUpdated,available=MinimumReplicasUnavailable,claim=Pending",
 		corev1.ClaimLost:    "progressing=ReplicaSetUpdated,available=MinimumReplicasUnavailable,claim=Lost",
@@ -256,6 +263,7 @@ func TestDeployRolloutTimeoutNamesAnUnboundClaim(t *testing.T) {
 // A claim read the API server answers with an error other than NotFound fails the precondition
 // with that status; it is never mistaken for another owner's claim, and nothing is written.
 func TestDeployClaimReadErrorIsNotNameTaken(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	cs.PrependReactor("get", "persistentvolumeclaims", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, apierrors.NewInternalError(errors.New("etcd leader changed"))
@@ -276,6 +284,7 @@ func TestDeployClaimReadErrorIsNotNameTaken(t *testing.T) {
 // Past MaxDeploymentVolumes labelled claims a removal reports exactly the cap, logs that the rest
 // were left off, and still succeeds: every claim is still in the cluster.
 func TestRemoveReportsAtMostTheClaimCap(t *testing.T) {
+	t.Parallel()
 	objects := []runtime.Object{}
 	for i := range protocol.MaxDeploymentVolumes + 1 {
 		m := owned("web")
@@ -303,6 +312,7 @@ func TestRemoveReportsAtMostTheClaimCap(t *testing.T) {
 // A claim list the API server refuses fails the removal's precondition with its status, before
 // anything is deleted.
 func TestRemoveClaimListFailureDeletesNothing(t *testing.T) {
+	t.Parallel()
 	web := &appsv1.Deployment{ObjectMeta: owned("web")}
 	web.Name = "shop-web"
 	c, cs := deployCluster(t, true, false, web)
@@ -325,6 +335,7 @@ func TestRemoveClaimListFailureDeletesNothing(t *testing.T) {
 // A StorageClass list the ServiceAccount may not read (a manifest older than migrations) is
 // reported empty and named storage_classes in Truncated; the rest of the snapshot is whole.
 func TestSnapshotSurvivesAForbiddenStorageClassList(t *testing.T) {
+	t.Parallel()
 	c, cs := cluster(t, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "shop"}})
 	cs.PrependReactor("list", "storageclasses", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, apierrors.NewForbidden(schema.GroupResource{Group: "storage.k8s.io", Resource: "storageclasses"}, "", nil)

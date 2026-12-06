@@ -21,6 +21,7 @@ func inspectionRequest() protocol.InspectionOpen {
 	return protocol.InspectionOpen{Request: "request", Endpoint: "endpoint", Actor: "actor", Connection: make([]byte, 32), Expires: time.Now().Add(24 * time.Second), Target: protocol.InspectionTarget{ContainerID: strings.Repeat("a", 64), ImageID: "sha256:" + strings.Repeat("b", 64), CreatedUnix: 1700000000}}
 }
 func TestInspectionTransportRedactionAndGrantChecks(t *testing.T) {
+	t.Parallel()
 	req := inspectionRequest()
 	out := make(chan outFrame, 8)
 	opts := &Options{inspectionSlots: make(chan struct{}, 2), Inspect: func(context.Context, protocol.InspectionTarget) (*protocol.ContainerInspection, error) {
@@ -51,6 +52,7 @@ func TestInspectionTransportRedactionAndGrantChecks(t *testing.T) {
 	}
 }
 func TestInspectionTransportCancellationKeepsAdmissionAcrossReconnect(t *testing.T) {
+	t.Parallel()
 	req := inspectionRequest()
 	out := make(chan outFrame, 8)
 	started := make(chan struct{}, 2)
@@ -99,6 +101,7 @@ func TestInspectionTransportCancellationKeepsAdmissionAcrossReconnect(t *testing
 }
 
 func TestInspectionTransportKeepsHeartbeatsResponsive(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	started, stopped := make(chan struct{}), make(chan struct{})
@@ -198,6 +201,7 @@ func TestInspectionTransportKeepsHeartbeatsResponsive(t *testing.T) {
 // An agent that inspects advertises container.inspect.health, so it answers only an observation
 // that carries health; one without is withheld like any invalid result.
 func TestInspectionTransportAnswersWithHealth(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		health string
 		want   string

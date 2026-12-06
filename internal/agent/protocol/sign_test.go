@@ -13,6 +13,7 @@ import (
 // A signature made for one context must not verify under another, and shifting bytes
 // between fields must change the preimage (docs/agent-protocol.md test 12).
 func TestPreimagesAreDomainSeparated(t *testing.T) {
+	t.Parallel()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +58,7 @@ func TestPreimagesAreDomainSeparated(t *testing.T) {
 // key, another host, another nonce, another agent nonce (a replay) or an agent-context signature
 // does not.
 func TestChallengeProvesTheInstanceKey(t *testing.T) {
+	t.Parallel()
 	_, instance, _ := ed25519.GenerateKey(rand.Reader)
 	_, other, _ := ed25519.GenerateKey(rand.Reader)
 	nonce, agentNonce := make([]byte, 32), make([]byte, 32)
@@ -88,6 +90,7 @@ func TestChallengeProvesTheInstanceKey(t *testing.T) {
 }
 
 func TestAgentNonceIsExactlyOne32ByteValue(t *testing.T) {
+	t.Parallel()
 	good := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
 	if n, err := AgentNonce(url.Values{}); n != nil || err != nil {
 		t.Fatalf("absent: %v %v", n, err)

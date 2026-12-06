@@ -126,6 +126,7 @@ func auditByActor(t *testing.T, st store.Store, actor, action string) []store.Au
 // /mcp admits only a live agent token in a bearer header: never a cookie, a browser, a kyPulse
 // token or a revoked agent token, and an agent token never reaches /api.
 func TestMCPAuthentication(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	read := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead)
 	pulse, _ := serviceAccess(t, f)
@@ -170,6 +171,7 @@ func TestMCPAuthentication(t *testing.T) {
 // Ten failures from one address shut it out with 429 and Retry-After, even with a valid token
 // next; each failure is audited and no secret reaches the trail.
 func TestMCPFailuresAreAuditedAndLimited(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	good := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead)
 	wrong := good.Token[:len(good.Token)-4] + "0000"
@@ -194,6 +196,7 @@ func TestMCPFailuresAreAuditedAndLimited(t *testing.T) {
 // The tool set is exactly the read and operate tools: nothing deletes, stops, scales, executes,
 // edits configuration or touches volumes, and every operate tool says it is not destructive.
 func TestMCPToolSetHasNothingDestructive(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	cs := mcpAgent(t, f.url, agentToken(t, f.st, "usr_execadmin", store.ScopeMCPOperate).Token)
 	list, err := cs.ListTools(context.Background(), nil)
@@ -233,6 +236,7 @@ func TestMCPToolSetHasNothingDestructive(t *testing.T) {
 // denied audit row and no frame to the endpoint; no read tool ever answers that; an operator
 // token is never refused for its scope.
 func TestMCPAccessMatrix(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	args := map[string]map[string]any{
 		"list_endpoints":       {},
@@ -304,6 +308,7 @@ func TestMCPAccessMatrix(t *testing.T) {
 // A restart goes to the endpoint as the same command the UI sends, recorded and audited as the
 // agent's.
 func TestMCPRestartContainer(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	operate := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPOperate)
 	cs := mcpAgent(t, f.url, operate.Token)
@@ -343,6 +348,7 @@ func TestMCPRestartContainer(t *testing.T) {
 
 // Logs come back bounded and marked untrusted, whatever they say, and every read is audited.
 func TestMCPLogsAreBoundedAndUntrusted(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	read := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead)
 	cs := mcpAgent(t, f.url, read.Token)
@@ -377,6 +383,7 @@ func TestMCPLogsAreBoundedAndUntrusted(t *testing.T) {
 }
 
 func TestMCPListsInventory(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	cs := mcpAgent(t, f.url, agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead).Token)
 	var eps struct {
@@ -410,6 +417,7 @@ func TestMCPListsInventory(t *testing.T) {
 // with the project name confirmed; a plan that is not an image update is refused with nothing
 // sent.
 func TestMCPApplyUpdate(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -469,6 +477,7 @@ func TestMCPApplyUpdate(t *testing.T) {
 // A plan someone made by hand that changes no image is a person's to apply, as is a removal or
 // one that drops a mount: the agent is refused and nothing is sent.
 func TestMCPApplyUpdateRefusesOtherPlans(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	var manual store.Deployment
@@ -508,6 +517,7 @@ func TestMCPApplyUpdateRefusesOtherPlans(t *testing.T) {
 // name, description and version (the release line in internal/appversion/VERSION), and is
 // served byte for byte, publicly.
 func TestAgentSkillNamesEveryToolAndError(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	skill := string(agentskill.KyYard)
 	front, body, ok := strings.Cut(strings.TrimPrefix(skill, "---\n"), "\n---\n")
@@ -553,6 +563,7 @@ func TestAgentSkillNamesEveryToolAndError(t *testing.T) {
 // Agent tokens are managed by the organization administrator's session: create shows the token
 // once and requires a scope, the list never carries it, and kyPulse and agent tokens stay apart.
 func TestAgentTokenRoutes(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	base := "/api/organizations/a/agent-tokens"
 	if w := tenantRequest(f.s, f.admin, "POST", base, `{"name":"homelab"}`, true); w.Code != 400 {
@@ -607,6 +618,7 @@ func TestAgentTokenRoutes(t *testing.T) {
 // An operator token makes at most ten operations a minute, refused or not: a steered agent
 // cannot restart its way through a homelab.
 func TestMCPOperationBudget(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	cs := mcpAgent(t, f.url, agentToken(t, f.st, "usr_execadmin", store.ScopeMCPOperate).Token)
 	args := map[string]any{"endpoint_id": f.ag.id, "namespace": "default", "kind": "deployment", "name": "web"}

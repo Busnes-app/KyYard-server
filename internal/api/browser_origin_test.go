@@ -55,6 +55,7 @@ func corsHeaders(w *httptest.ResponseRecorder) []string {
 // origin (a foreign site, KyYard's own, or the opaque "null" of a sandboxed page), whatever the
 // method, and even with a valid operator token.
 func TestMCPRefusesEveryOrigin(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	tok := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPOperate)
 	for _, origin := range []string{evilOrigin, terminalOrigin, "null", "http://localhost:9273"} {
@@ -79,6 +80,7 @@ func TestMCPRefusesEveryOrigin(t *testing.T) {
 // header at all, not even on a preflight. Every other route reflects only KyYard's own origin,
 // with credentials, and grants a foreign origin nothing.
 func TestNoWildcardCORSAndNoneOnMCP(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	tok := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead)
 	for _, origin := range []string{"", evilOrigin, terminalOrigin, "null"} {
@@ -119,6 +121,7 @@ func TestNoWildcardCORSAndNoneOnMCP(t *testing.T) {
 // cross-site POST (the classic auto-submitting form, text/plain, cookie attached by the
 // browser, no CSRF header) mints nothing, raises nothing to operator and revokes nothing.
 func TestForgedCrossSiteAgentTokenWritesAreRefused(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	admin := store.TenantAccess{ActorID: "usr_execadmin", OrganizationID: "a"}
 	existing := agentToken(t, f.st, "usr_execadmin", store.ScopeMCPRead)

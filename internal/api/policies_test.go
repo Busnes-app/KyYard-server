@@ -102,6 +102,7 @@ func (h planHost) secondAdmin(t *testing.T) *http.Cookie {
 // Inside the window with an update available, the run checks, plans and applies as the policy's
 // creator, sends the frame, and every row of it carries one correlation ID.
 func TestPolicyRunPlansAndAppliesAsItsCreator(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -155,6 +156,7 @@ func TestPolicyRunPlansAndAppliesAsItsCreator(t *testing.T) {
 
 // plan_only stops at a plan that waits for a click like any manual plan.
 func TestPolicyPlanOnlyStopsAtPlanned(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -175,6 +177,7 @@ func TestPolicyPlanOnlyStopsAtPlanned(t *testing.T) {
 
 // Nothing newer (the host image has no registry digest: unknown_local) is no_update, no plan.
 func TestPolicyRunWithNoUpdate(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	h.policy(t, store.PolicyModeApply)
 	h.tick(tomorrow().Add(10*time.Hour + 30*time.Minute))
@@ -189,6 +192,7 @@ func TestPolicyRunWithNoUpdate(t *testing.T) {
 
 // A plan-time blocker is the run's outcome, the blocker codes its detail.
 func TestPolicyRunBlocked(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, func(_ context.Context, target protocol.InspectionTarget) (protocol.ContainerInspection, error) {
 		in := verifiedObservation(target)
@@ -207,6 +211,7 @@ func TestPolicyRunBlocked(t *testing.T) {
 
 // A creator who lost application.deploy pauses the policy without counting, with its audit rows.
 func TestPolicyPausesWhenTheCreatorLosesTheRole(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	other := h.secondAdmin(t)
 	p := h.policy(t, store.PolicyModeApply)
@@ -225,6 +230,7 @@ func TestPolicyPausesWhenTheCreatorLosesTheRole(t *testing.T) {
 
 // The creator's account deleted outright pauses the same way (Review Focus 5).
 func TestPolicyPausesWhenTheCreatorIsDeleted(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	other := h.secondAdmin(t)
 	p := h.policy(t, store.PolicyModeApply)
@@ -267,6 +273,7 @@ func assertPausedByCreator(t *testing.T, h planHost, other *http.Cookie, p *stor
 
 // A window that ended while nothing ran is recorded once as missed; it is not a failure.
 func TestPolicyRecordsAMissedWindow(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	h.policy(t, store.PolicyModeApply)
 	day := tomorrow()
@@ -284,6 +291,7 @@ func TestPolicyRecordsAMissedWindow(t *testing.T) {
 
 // A live plan holds the endpoint: no run while the window is open, skipped_busy once it closes.
 func TestPolicySkipsABusyEndpoint(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -304,6 +312,7 @@ func TestPolicySkipsABusyEndpoint(t *testing.T) {
 
 // Three failed windows in a row pause the policy, with its audit row; the fourth window runs nothing.
 func TestPolicyPausesAfterThreeFailedWindows(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	fake := h.updatable(t)
 	fake.err = registry.ErrUnauthorized
@@ -339,6 +348,7 @@ func TestPolicyPausesAfterThreeFailedWindows(t *testing.T) {
 // An application released between the tick and the run fails the window and counts; it does
 // not plan against nothing (Review Focus 1).
 func TestPolicyRunOnAReleasedApplicationFails(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	h.policy(t, store.PolicyModeApply)
 	base := strings.TrimSuffix(h.deployments, "/deployments")
@@ -359,6 +369,7 @@ func TestPolicyRunOnAReleasedApplicationFails(t *testing.T) {
 
 // Ticks never overlap: four at once on one open window make one run and one plan (Review Focus 3).
 func TestPolicyTicksNeverOverlap(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -383,6 +394,7 @@ func TestPolicyTicksNeverOverlap(t *testing.T) {
 
 // done closes only once the run in flight has finished and been recorded.
 func TestRunPoliciesClosesDoneOnlyAfterTheRunInFlight(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	fake := h.updatable(t)
@@ -418,6 +430,7 @@ func TestRunPoliciesClosesDoneOnlyAfterTheRunInFlight(t *testing.T) {
 // A run that panics is recovered, recorded failed with detail "panic", and its endpoint and
 // server-wide slot released; the scheduler keeps ticking afterward.
 func TestPolicyRunPanicRecoversAndRecordsFailed(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -440,6 +453,7 @@ func TestPolicyRunPanicRecoversAndRecordsFailed(t *testing.T) {
 // A window passed over as busy until it closed is skipped_busy even when the next tick comes
 // after a later window has ended too: that one is the missed window, not the busy one.
 func TestPolicyRemembersABusyWindowAcrossAGap(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -479,6 +493,7 @@ func expectNoApplyFrame(t *testing.T, sock *agentSocket) {
 // stays for a click and expires like any other; an edited policy's run is planned with
 // policy_changed, a deleted one's run row went with it.
 func TestPolicyChangedMidRunDoesNotApply(t *testing.T) {
+	t.Parallel()
 	for name, change := range map[string]func(*testing.T, planHost){
 		"deleted": func(t *testing.T, h planHost) {
 			if err := h.st.Tenancy().DeleteUpdatePolicy(context.Background(), h.as("usr_planner"), h.appID()); err != nil {
@@ -525,6 +540,7 @@ func TestPolicyChangedMidRunDoesNotApply(t *testing.T) {
 
 // An apply run whose endpoint is offline fails before planning and leaves no plan to occupy it.
 func TestPolicyApplyWithTheEndpointOfflinePlansNothing(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	h.updatable(t)
@@ -542,6 +558,7 @@ func TestPolicyApplyWithTheEndpointOfflinePlansNothing(t *testing.T) {
 // An agent without live inspection verdicts makes every window blocked, and they count: the
 // third pauses the policy.
 func TestPolicyOnAnAgentWithoutInspectionVerdictsIsBlocked(t *testing.T) {
+	t.Parallel()
 	caps := []string{protocol.CapabilityDeploymentApply, protocol.CapabilityDeploymentPull, protocol.CapabilityContainerInspect}
 	h := newPlanHost(t, caps, "web")
 	h.updatable(t)

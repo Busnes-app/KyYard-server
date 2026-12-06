@@ -7,6 +7,7 @@ import (
 )
 
 func TestSSOIdentityMigrationPreservesExistingAccounts(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	user := &User{ID: "external", Username: "external", Role: "user", Status: "active", SSOProvider: "idp_old", SSOSubject: "stable-subject"}

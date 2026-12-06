@@ -13,6 +13,7 @@ import (
 )
 
 func TestUpdatePolicyRoutes(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, policyCaps, "web")
 	ctx := context.Background()
 	ts := h.st.Tenancy()

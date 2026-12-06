@@ -6,44 +6,54 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/api"
 	"github.com/Busnes-app/kyyard-server/internal/appversion"
 	"github.com/Busnes-app/kyyard-server/internal/auth"
+	"github.com/Busnes-app/kyyard-server/internal/config"
 	"github.com/Busnes-app/kyyard-server/internal/store"
 )
 
-// loginAs creates a user with the given role and returns its session cookie.
-func loginAs(t *testing.T, srv *api.Server, st store.Store, username, role string) *http.Cookie {
-	t.Helper()
+var cachedPasswords sync.Map
 
-	const testPassword = "SuperSecretPass123!"
-	hash, err := password.Hash(testPassword)
+// cachedPasswordHash computes a real Argon2id hash once per distinct test password so
+// user-seeding helpers do not burn CPU re-hashing the same fixture string hundreds of times.
+func cachedPasswordHash(t *testing.T, plain string) string {
+	t.Helper()
+	if v, ok := cachedPasswords.Load(plain); ok {
+		return v.(string)
+	}
+	hash, err := password.Hash(plain)
 	if err != nil {
 		t.Fatalf("hash password: %v", err)
 	}
+	actual, _ := cachedPasswords.LoadOrStore(plain, hash)
+	return actual.(string)
+}
 
-	err = st.Users().CreateUser(context.Background(), &store.User{
+// loginAs creates a user with the given role and returns its session cookie.
+func loginAs(t *testing.T, _ *api.Server, st store.Store, username, role string) *http.Cookie {
+	t.Helper()
+
+	const testPassword = "SuperSecretPass123!"
+	user := &store.User{
 		ID:           "usr_" + username,
 		Username:     username,
-		PasswordHash: hash,
+		PasswordHash: cachedPasswordHash(t, testPassword),
 		Role:         role,
 		Status:       "active",
 		SSOProvider:  "local",
-	})
-	if err != nil {
+	}
+	if err := st.Users().CreateUser(context.Background(), user); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 
-	body, _ := json.Marshal(map[string]string{"username": username, "password": testPassword})
-	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("login as %s: got %d: %s", username, w.Code, w.Body.String())
+	if _, _, err := auth.NewSessionManager(st, config.SecurityConfig{}).IssueSession(context.Background(), w, httptest.NewRequest("POST", "/api/auth/login", nil), user); err != nil {
+		t.Fatalf("issue session for %s: %v", username, err)
 	}
 
 	for _, c := range w.Result().Cookies() {
@@ -71,6 +81,7 @@ func do(t *testing.T, srv *api.Server, method, path string, cookie *http.Cookie)
 // Settings drive the login screen, so part of the payload is public. Secrets
 // (SCIM bearer token, recovery token) live in extra_settings and must not be.
 func TestSettingsExposureByRole(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	if err := st.Settings().SetSetting(context.Background(), "scim_token", "super-secret-bearer"); err != nil {
 		t.Fatalf("seed setting: %v", err)
@@ -132,6 +143,7 @@ func TestSettingsExposureByRole(t *testing.T) {
 }
 
 func TestPrivilegedEndpointsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		method string
 		path   string

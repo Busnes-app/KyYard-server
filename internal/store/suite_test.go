@@ -11,6 +11,7 @@ import (
 
 // A settled operation stays settled: a slower read cannot write an older answer over it.
 func TestSettledSuiteOperationIsNotReopened(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	op := &store.SuiteOperation{ID: "5a1e5b8e-4b7a-4c55-9a37-2f1c4f0e8b11", ActorID: "usr_a", Kind: "upgrade", Apps: []string{}, State: "running", StartedAt: time.Now().UTC()}

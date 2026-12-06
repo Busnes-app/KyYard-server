@@ -22,6 +22,7 @@ import (
 )
 
 func TestInstallerLiveSetupAndSignedDirectory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv, st, cfg := setupTestServerWith(t, func(c *config.Config) { c.Server.AppURL = "https://yard.example" })
 	dir := t.TempDir()
@@ -141,6 +142,7 @@ func TestInstallerLiveSetupAndSignedDirectory(t *testing.T) {
 }
 
 func TestInstallerNetworkUsesNativeTrust(t *testing.T) {
+	t.Parallel()
 	srv, _, cfg := setupTestServer(t)
 	for _, trusted := range []bool{false, true} {
 		cfg.Security.TrustedProxies = nil

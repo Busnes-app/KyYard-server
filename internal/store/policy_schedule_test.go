@@ -48,6 +48,7 @@ func policyAudits(t *testing.T, st *SQLStore) []policyAuditRow {
 // 2026-03-08 02:30 does not exist in New York (02:00 EST jumps to 03:00 EDT): that day has no
 // occurrence, and the days either side do.
 func TestPolicyOccurrenceAcrossADSTGap(t *testing.T) {
+	t.Parallel()
 	p := windowPolicy("America/New_York", everyDay, 150, 240)
 	if _, _, open := policyOccurrence(p, instant("2026-03-08T07:45:00Z")); open { // 03:45 EDT
 		t.Fatal("an occurrence opened on a day its start does not exist")
@@ -69,6 +70,7 @@ func TestPolicyOccurrenceAcrossADSTGap(t *testing.T) {
 // 2026-11-01 01:30 happens twice in New York: the window opens once, at the first (EDT), and
 // stays the same occurrence through the repeated hour.
 func TestPolicyOccurrenceInADSTOverlap(t *testing.T) {
+	t.Parallel()
 	p := windowPolicy("America/New_York", everyDay, 90, 120)
 	for _, now := range []string{"2026-11-01T05:45:00Z", "2026-11-01T06:45:00Z"} { // 01:45 EDT, then 01:45 EST
 		start, end, open := policyOccurrence(p, instant(now))
@@ -80,6 +82,7 @@ func TestPolicyOccurrenceInADSTOverlap(t *testing.T) {
 
 // Kiritimati is UTC+14: Thursday 12:00 UTC is Friday 02:00 there, so the weekday is the zone's.
 func TestPolicyOccurrenceEastOfUTC(t *testing.T) {
+	t.Parallel()
 	now := instant("2026-09-24T12:00:00Z")
 	start, _, open := policyOccurrence(windowPolicy("Pacific/Kiritimati", []int{5}, 60, 180), now)
 	if !open || !start.Equal(instant("2026-09-24T11:00:00Z")) {
@@ -93,6 +96,7 @@ func TestPolicyOccurrenceEastOfUTC(t *testing.T) {
 // A run starting at 23:59 in a window ending at midnight belongs to that day's occurrence; at
 // 00:00 nothing is open and, with its run recorded, nothing is missed (Review Focus 4).
 func TestPolicyWindowEndingAtMidnight(t *testing.T) {
+	t.Parallel()
 	p := windowPolicy("UTC", []int{4}, 1380, 1440)
 	start, end, open := policyOccurrence(p, instant("2026-09-24T23:59:00Z"))
 	if !open || !start.Equal(instant("2026-09-24T23:00:00Z")) || !end.Equal(instant("2026-09-25T00:00:00Z")) {
@@ -122,6 +126,7 @@ func TestPolicyWindowEndingAtMidnight(t *testing.T) {
 }
 
 func TestNextOccurrenceOnRead(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _ := policyFixture(t, PolicyInput{Mode: PolicyModeApply, Timezone: "Europe/Paris", Weekdays: []int{1}, StartMinute: 120, EndMinute: 240})
 	ctx := context.Background()
 	p, _, err := st.Tenancy().ReadUpdatePolicy(ctx, a, app.ID)
@@ -150,6 +155,7 @@ func mustZone(t *testing.T, name string) *time.Location {
 }
 
 func TestSchedulePolicies(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, m, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -223,6 +229,7 @@ func TestSchedulePolicies(t *testing.T) {
 }
 
 func TestPolicyRunsCountFailuresAndPause(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -304,6 +311,7 @@ func TestPolicyRunsCountFailuresAndPause(t *testing.T) {
 }
 
 func TestPolicyRunPausesWhenItsCreatorLostAccess(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -326,6 +334,7 @@ func TestPolicyRunPausesWhenItsCreatorLostAccess(t *testing.T) {
 
 // A run a crash left open fails at the next start and counts; a second start changes nothing.
 func TestReconcileAfterStartFailsInterruptedPolicyRuns(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -364,6 +373,7 @@ func TestReconcileAfterStartFailsInterruptedPolicyRuns(t *testing.T) {
 // A policy deleted (here with its application) between the tick and the run opens nothing and
 // leaves nothing behind (Review Focus 1).
 func TestBeginPolicyRunRefusesAGonePolicy(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -390,6 +400,7 @@ func TestBeginPolicyRunRefusesAGonePolicy(t *testing.T) {
 // A policy run's apply re-reads its policy in the apply transaction: deleted, paused, plan_only
 // or saved by someone else refuses with ErrPolicyChanged and leaves the plan planned.
 func TestApplyPolicyDeploymentRequiresThePolicyUnchanged(t *testing.T) {
+	t.Parallel()
 	for name, change := range map[string]func(*testing.T, *SQLStore, TenantAccess, string, string){
 		"deleted": func(t *testing.T, st *SQLStore, a TenantAccess, app, _ string) {
 			if err := st.Tenancy().DeleteUpdatePolicy(context.Background(), a, app); err != nil {

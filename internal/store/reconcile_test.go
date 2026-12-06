@@ -37,6 +37,7 @@ func reconciledAudits(t *testing.T, st *SQLStore) int {
 }
 
 func TestReconcileAfterStartSettlesInFlightCommands(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -101,6 +102,7 @@ func TestReconcileAfterStartSettlesInFlightCommands(t *testing.T) {
 // Deployments keep their own recovery path: the sweep times them out and an agent re-sending
 // its ledgered result settles them with what happened.
 func TestReconcileAfterStartLeavesDeployments(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -117,6 +119,7 @@ func TestReconcileAfterStartLeavesDeployments(t *testing.T) {
 }
 
 func TestReconcileAfterStartHonoursFirstAnswer(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -139,6 +142,7 @@ func TestReconcileAfterStartHonoursFirstAnswer(t *testing.T) {
 // Outcome is the only in-flight marker: a row with settled_at stamped but no outcome (a
 // partial write) still settles.
 func TestReconcileAfterStartSettlesRowsWithStrayTimestamps(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

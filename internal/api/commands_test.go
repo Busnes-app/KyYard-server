@@ -21,6 +21,7 @@ import (
 // A command is durable intent: the record exists before the frame is sent, the agent's answer
 // settles it once, and an answer that never arrives is unknown rather than a missing row.
 func TestCommandDispatchSettlesAndIsScoped(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -132,6 +133,7 @@ func TestCommandDispatchSettlesAndIsScoped(t *testing.T) {
 // The socket ending is not evidence that the work did not happen. An in-flight command becomes
 // unknown, and nothing retries it on its own.
 func TestCommandsLeftUnansweredBecomeUnknown(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -229,6 +231,7 @@ func TestAnAgentCannotWriteExtraLinesIntoTheLog(t *testing.T) {
 // a statement of what the actor saw, and the container's name typed back, and the preview an
 // operator confirms from must say what survives as well as what does not.
 func TestRemovingAContainerNeedsConfirmationAndItsOwnPermission(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -335,6 +338,7 @@ func TestRemovingAContainerNeedsConfirmationAndItsOwnPermission(t *testing.T) {
 // spends the host's disk and bandwidth, so the matrix stops at the operator; removing an image
 // is an administrator's action.
 func TestImageCommandsAreScopedAndValidated(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -453,6 +457,7 @@ func TestImageCommandsAreScopedAndValidated(t *testing.T) {
 // A session the server ends for a protocol violation is as gone as one that timed out: the
 // endpoint goes offline and its unanswered command is unknown rather than in flight forever.
 func TestAProtocolCloseMarksTheEndpointOfflineAndAbandonsCommands(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

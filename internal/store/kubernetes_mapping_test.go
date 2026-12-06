@@ -64,6 +64,7 @@ func putClusterInventory(t *testing.T, ts TenancyStore, endpoint string, workloa
 // Namespaces are normalized once, travel from the token to the endpoint, and are replaced only
 // through the audited manifest write; a Docker endpoint has none and takes none.
 func TestDeployNamespacesFromTokenToEndpoint(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -131,6 +132,7 @@ func kubernetesApp(t *testing.T, st *SQLStore, a TenantAccess, spec ApplicationS
 // Mapping to a cluster creates the instance in a listed namespace with a project taken from
 // the application's name; the namespace may move only while no apply was sent there.
 func TestKubernetesMapping(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -185,6 +187,7 @@ func TestKubernetesMapping(t *testing.T) {
 // A Docker-adopted instance whose endpoint reads as a cluster is refused as the wrong runtime,
 // not read as either shape.
 func TestMappingRefusesAnInstanceOfTheOtherRuntime(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _ := mappingFixture(t)
 	if _, err := st.db.ExecContext(context.Background(), st.rebind(`UPDATE endpoints SET runtime='kubernetes' WHERE id=?`), endpoint); err != nil {
 		t.Fatal(err)
@@ -195,6 +198,7 @@ func TestMappingRefusesAnInstanceOfTheOtherRuntime(t *testing.T) {
 }
 
 func TestKubernetesProject(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"Shop Front":            "shop-front",
 		"  web__api!!":          "web-api",
@@ -211,6 +215,7 @@ func TestKubernetesProject(t *testing.T) {
 // cluster_health reads only the nodes and the cut lists of an accepted snapshot: a list it does
 // not need, even one that would not decode, does not blank the health of every endpoint read.
 func TestClusterHealthReadsOnlyNodes(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -236,6 +241,7 @@ func TestClusterHealthReadsOnlyNodes(t *testing.T) {
 // The pre-checks the API runs before its runtime gate write nothing when allowed (the operation
 // audits itself) and exactly one denied row when refused.
 func TestAccessChecksAuditOnlyDenials(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -281,6 +287,7 @@ func TestAccessChecksAuditOnlyDenials(t *testing.T) {
 // A page of endpoints is decorated in one query per kind: each endpoint gets its own
 // capabilities, at most its 10 newest high alerts and, for an active cluster only, its health.
 func TestListEndpointsDecoratesEachEndpoint(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

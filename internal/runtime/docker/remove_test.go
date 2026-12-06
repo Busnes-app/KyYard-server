@@ -83,6 +83,7 @@ func outcomes(res protocol.DeploymentResult) string {
 }
 
 func TestRemoveStopsThenDeletesEachTarget(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	res := f.client().Remove(context.Background(), removal(oldID, secondID), func() {})
 	if res.Outcome != protocol.OutcomeSucceeded || res.Deployment != deploymentID || res.Code != "" || res.RequestID != requestID || len(res.Services) != 0 {
@@ -107,6 +108,7 @@ func TestRemoveStopsThenDeletesEachTarget(t *testing.T) {
 }
 
 func TestRemoveAcceptsAContainerAlreadyGone(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	f.inspect[oldID] = 404
 	res := f.client().Remove(context.Background(), removal(oldID), func() {})
@@ -129,6 +131,7 @@ func TestRemoveAcceptsAContainerAlreadyGone(t *testing.T) {
 }
 
 func TestRemoveRefusesAContainerThatIsNotTheDecidedOne(t *testing.T) {
+	t.Parallel()
 	for field, v := range map[string]any{"Id": secondID, "Image": newImage, "Created": "2023-11-14T22:13:21Z"} {
 		f := newFakeRemoveEngine(t)
 		f.containers[oldID][field] = v
@@ -146,6 +149,7 @@ func TestRemoveRefusesAContainerThatIsNotTheDecidedOne(t *testing.T) {
 }
 
 func TestRemoveStepFailuresStopTheRun(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	f.stopStatus = 500
 	res := f.client().Remove(context.Background(), removal(oldID), func() {})
@@ -177,6 +181,7 @@ func TestRemoveStepFailuresStopTheRun(t *testing.T) {
 }
 
 func TestRemoveRefusesToStartWithoutTimeToFinish(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	req := removal(oldID)
 	req.Deadline = time.Now().Add(60 * time.Second)
@@ -190,6 +195,7 @@ func TestRemoveRefusesToStartWithoutTimeToFinish(t *testing.T) {
 }
 
 func TestRemoveRefusesAnInvalidRequestWithoutCalling(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	req := removal(oldID)
 	req.Containers[0].Target.ContainerID = "../x"
@@ -200,6 +206,7 @@ func TestRemoveRefusesAnInvalidRequestWithoutCalling(t *testing.T) {
 }
 
 func TestRemoveTwoTargetsSecondMismatched(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	f.containers[secondID]["Image"] = newImage
 	res := f.client().Remove(context.Background(), removal(oldID, secondID), func() {})
@@ -215,6 +222,7 @@ func TestRemoveTwoTargetsSecondMismatched(t *testing.T) {
 }
 
 func TestRemoveReportsClockSkewWithoutCalling(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	req := removal(oldID)
 	req.IssuedAt = time.Now().Add(protocol.MaxClockSkew + time.Minute)
@@ -228,6 +236,7 @@ func TestRemoveReportsClockSkewWithoutCalling(t *testing.T) {
 // started is called once, before the first stop; a removal of containers already gone never
 // changes the host and never calls it.
 func TestRemoveCallsStartedBeforeTheFirstStop(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	marks := []int{}
 	res := f.client().Remove(context.Background(), removal(oldID, secondID), func() {
@@ -248,6 +257,7 @@ func TestRemoveCallsStartedBeforeTheFirstStop(t *testing.T) {
 
 // Removal stops each container with the grace it asked for, as Stop does.
 func TestRemoveStopsWithTheContainersOwnGrace(t *testing.T) {
+	t.Parallel()
 	f := newFakeRemoveEngine(t)
 	f.containers[oldID]["Config"] = map[string]any{"StopTimeout": 120}
 	res := f.client().Remove(context.Background(), removal(oldID), func() {})

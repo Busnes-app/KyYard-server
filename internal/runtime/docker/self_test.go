@@ -15,6 +15,7 @@ import (
 // The agent's own container is refused every change and every way in before anything is sent:
 // lifecycle actions, exec, configuration read, replacement and removal.
 func TestProtectedContainerIsRefusedBeforeMutation(t *testing.T) {
+	t.Parallel()
 	mutations := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

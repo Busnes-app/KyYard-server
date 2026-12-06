@@ -25,6 +25,7 @@ func mustTenant(t *testing.T, err error) {
 }
 
 func TestTenancyBootstrapOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()
@@ -83,6 +84,7 @@ func TestTenancyBootstrapOnce(t *testing.T) {
 }
 
 func TestTenancyDoesNotPromoteExternalUsers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	tenantUser(t, st, "external", "admin", "oidc", "active")
@@ -97,6 +99,7 @@ func TestTenancyDoesNotPromoteExternalUsers(t *testing.T) {
 }
 
 func TestTenancyScopedPersistence(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()
@@ -190,6 +193,7 @@ func TestTenancyScopedPersistence(t *testing.T) {
 }
 
 func TestTenancyUpgradeAndReopen(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cfg := testdb.Config(t)
 	st, err := store.Open(ctx, cfg)
@@ -231,6 +235,7 @@ func TestTenancyUpgradeAndReopen(t *testing.T) {
 }
 
 func TestTenancyBootstrapRollsBack(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	ts := st.Tenancy()

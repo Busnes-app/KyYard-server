@@ -150,6 +150,7 @@ func errorsAs(err error, target *websocket.CloseError) bool {
 }
 
 func TestAgentConnectionLifecycle(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -273,6 +274,7 @@ func TestAgentConnectionLifecycle(t *testing.T) {
 }
 
 func TestAgentShutdownClosesSockets(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -302,6 +304,7 @@ func TestAgentShutdownClosesSockets(t *testing.T) {
 // An agent older than the proof sends no nonce: it still authenticates, against an unsigned
 // challenge that names the instance. A malformed nonce is refused before the upgrade.
 func TestAgentConnectNonce(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -355,6 +358,7 @@ func waitFor(t *testing.T, cond func() bool) {
 
 // An unauthenticated client may not make the server buffer a large frame.
 func TestAgentConnectLimitsFramesBeforeAuth(t *testing.T) {
+	t.Parallel()
 	s, _, _ := setupTestServer(t)
 	httpSrv := httptest.NewServer(s)
 	defer httpSrv.Close()
@@ -374,6 +378,7 @@ func TestAgentConnectLimitsFramesBeforeAuth(t *testing.T) {
 }
 
 func TestAgentRotationOverTheSocket(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

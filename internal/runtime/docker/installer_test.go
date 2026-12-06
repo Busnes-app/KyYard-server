@@ -13,6 +13,7 @@ import (
 )
 
 func TestInstallerOwnershipRefusesLifecycleAndExecBeforeMutation(t *testing.T) {
+	t.Parallel()
 	mutations := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -41,6 +42,7 @@ func TestInstallerOwnershipRefusesLifecycleAndExecBeforeMutation(t *testing.T) {
 }
 
 func TestInstallerOwnershipRefusesReplacementAndRemoval(t *testing.T) {
+	t.Parallel()
 	t.Run("replacement", func(t *testing.T) {
 		f := newFakeDeployEngine(t)
 		f.oldContainer["Config"].(map[string]any)["Labels"] = map[string]string{"ky.managed-by": "kyquickstart"}

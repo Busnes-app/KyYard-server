@@ -18,6 +18,7 @@ import (
 // socket. displaySafe is the wrong gate for that: it permits a slash, a query and a fragment,
 // any of which chooses a different Engine API route rather than a different container.
 func TestCommandsRefuseAnIdentifierThatIsNotAContainerName(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -52,6 +53,7 @@ func TestCommandsRefuseAnIdentifierThatIsNotAContainerName(t *testing.T) {
 // the confirmation was checked against, or a recreate between inventory and execution would
 // mean confirming one container and destroying another.
 func TestADestructiveCommandCarriesTheConfirmedIdentity(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -120,6 +122,7 @@ func activeEndpointWith(t *testing.T, ts TenancyStore, a TenantAccess, container
 // ceremony: confirmed against what the host last reported, and pinned to the image that
 // reference stood for at the moment it was decided.
 func TestRemovingAnImageIsConfirmedAndPinned(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -162,6 +165,7 @@ func TestRemovingAnImageIsConfirmedAndPinned(t *testing.T) {
 
 // An Activity tab for one container must not see another container's commands.
 func TestListCommandsFiltersByContainer(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -185,6 +189,7 @@ func TestListCommandsFiltersByContainer(t *testing.T) {
 // An agent's error text is often long, multi-line and non-ASCII; it is cleaned and cut on a rune
 // boundary, never dropped and never stored as invalid UTF-8 (PostgreSQL refuses that).
 func TestSettleCommandKeepsALongMultiByteDetail(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

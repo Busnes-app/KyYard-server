@@ -22,6 +22,7 @@ import (
 )
 
 func TestAgentHybridEnrollConnectAndRotate(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -135,6 +136,7 @@ func TestAgentHybridEnrollConnectAndRotate(t *testing.T) {
 }
 
 func TestAgentLegacyEd25519CompatAndUpgradeRotation(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -272,6 +274,7 @@ func TestAgentLegacyEd25519CompatAndUpgradeRotation(t *testing.T) {
 }
 
 func TestLocalDockerHybridAndLegacyCompat(t *testing.T) {
+	t.Parallel()
 	// Fresh DB initializes ep_local_docker with a hybridsig public key.
 	_, stFresh, cfgFresh := setupTestServer(t)
 	ctx := context.Background()

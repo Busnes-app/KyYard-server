@@ -69,6 +69,7 @@ func rawPolicyRun(t *testing.T, st *SQLStore, p *UpdatePolicy, occurrence time.T
 }
 
 func TestUpdatePolicyTables(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -102,6 +103,7 @@ func TestUpdatePolicyTables(t *testing.T) {
 
 // A policy and its runs go with their application; deployments are another table's business.
 func TestUpdatePolicyGoesWithItsApplication(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -121,6 +123,7 @@ func TestUpdatePolicyGoesWithItsApplication(t *testing.T) {
 }
 
 func TestPutUpdatePolicyValidatesEveryField(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -174,6 +177,7 @@ func TestPutUpdatePolicyValidatesEveryField(t *testing.T) {
 }
 
 func TestPutUpdatePolicyActsAsTheLastEditor(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, PolicyInput{Mode: PolicyModePlanOnly, Timezone: "Europe/Paris", Weekdays: []int{5, 1, 3}, StartMinute: 120, EndMinute: 240})
 	ctx := context.Background()
 	if p.Mode != PolicyModePlanOnly || p.Timezone != "Europe/Paris" || !slices.Equal(p.Weekdays, []int{1, 3, 5}) || p.StartMinute != 120 || p.EndMinute != 240 || p.Status != PolicyActive || p.CreatedBy != "actor" || p.ConsecutiveFailures != 0 || p.PausedReason != "" || p.ApplicationID != app.ID {
@@ -191,6 +195,7 @@ func TestPutUpdatePolicyActsAsTheLastEditor(t *testing.T) {
 }
 
 func TestUpdatePolicyAuthorization(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _ := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -220,6 +225,7 @@ func TestUpdatePolicyAuthorization(t *testing.T) {
 }
 
 func TestDeleteUpdatePolicyTakesItsRuns(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -240,6 +246,7 @@ func TestDeleteUpdatePolicyTakesItsRuns(t *testing.T) {
 }
 
 func TestResumeUpdatePolicy(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -256,6 +263,7 @@ func TestResumeUpdatePolicy(t *testing.T) {
 }
 
 func TestListPolicyRuns(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, p := policyFixture(t, dailyPolicy())
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -281,6 +289,7 @@ func TestListPolicyRuns(t *testing.T) {
 
 // A run's validation, rollback included, comes with the run; the run's own outcome is untouched.
 func TestPolicyRunsCarryTheirValidation(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, run, _, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

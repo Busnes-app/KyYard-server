@@ -13,6 +13,7 @@ import (
 // A cluster plan pinned by digest references pulls exactly those digests and asks no registry;
 // pins that are not canonical digest references, or that leave a service unpinned, are invalid.
 func TestPlanDeploymentPinsAClusterDigest(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -85,6 +86,7 @@ func rewritePlan(t *testing.T, st *SQLStore, id string, revision int, edit func(
 // revision, only while it is still the latest apply and the prior plan names the same namespace,
 // services and claims with a digest for every service and a revision that still validates.
 func TestClusterRollbackTarget(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		edit   func(*DeploymentPlan)

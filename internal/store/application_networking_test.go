@@ -12,6 +12,7 @@ import (
 )
 
 func TestApplicationServiceIPsRevisionAndDeployment(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _ := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "network-secret-canary"})
 	ctx, ts := context.Background(), st.Tenancy()
 	ips := map[string]string{"web": "10.96.0.40"}
@@ -88,6 +89,7 @@ func TestApplicationServiceIPsRevisionAndDeployment(t *testing.T) {
 }
 
 func TestApplicationServiceIPsValidationAuthorizationAndAtomicity(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "canary"})
 	ctx, ts := context.Background(), st.Tenancy()
 	for _, ips := range []map[string]string{{"missing": "10.96.0.40"}, {"web": "None"}, {"web": "10.96.0.40/24"}, {"api": "10.96.0.40"}, {"web": ""}} {
@@ -122,6 +124,7 @@ func TestApplicationServiceIPsValidationAuthorizationAndAtomicity(t *testing.T) 
 }
 
 func TestStaticServiceIPPreflight(t *testing.T) {
+	t.Parallel()
 	spec := twoServiceSpec()
 	spec.Kubernetes = &KubernetesExtension{ServiceIPs: map[string]string{"web": "10.96.0.40"}}
 	m := &ApplicationMapping{InstanceID: "instance", Namespace: "shop", DeployNamespaces: []string{"shop"}, Preview: &AdoptionPreview{Project: "shop"}}

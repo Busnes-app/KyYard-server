@@ -11,6 +11,7 @@ import (
 
 // Migration 38 gives endpoint_commands a result column bounded like deployments.result.
 func TestCommandResultColumnMigration(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	var name string
@@ -41,6 +42,7 @@ func TestCommandResultColumnMigration(t *testing.T) {
 // Only the endpoint that ran a direct command settles it, by its deployment and request IDs, and
 // a real answer replaces the unknown a dropped socket left.
 func TestSettleDirectCommand(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	endpointID := activeEndpointWith(t, st.Tenancy(), a, nil, nil)
@@ -88,6 +90,7 @@ func directRun(name, image string) DirectCommand {
 // An unsettled direct command past its deadline no longer blocks the endpoint: creating the next
 // one settles it unknown, and a late real answer may still replace that.
 func TestCreateDirectCommandSweepsAnExpiredOne(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	image := "sha256:" + strings.Repeat("b", 64)
@@ -130,6 +133,7 @@ func TestCreateDirectCommandSweepsAnExpiredOne(t *testing.T) {
 
 // A direct command abandoned when its agent disconnects is audited like any other settle.
 func TestAbandonedDirectCommandIsAudited(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	image := "sha256:" + strings.Repeat("b", 64)
@@ -162,6 +166,7 @@ func TestAbandonedDirectCommandIsAudited(t *testing.T) {
 // One writer settles a direct command: a plain command.result cannot, a dispatch failure goes
 // through FailDirectCommand, and a result must speak only of the direct service.
 func TestDirectCommandsHaveOneWriter(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	image := "sha256:" + strings.Repeat("b", 64)
@@ -222,6 +227,7 @@ func TestDirectCommandsHaveOneWriter(t *testing.T) {
 
 // I7: a direct command's outcome is audited under its correlation ID, for its actor.
 func TestDirectCommandOutcomesAreAudited(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	image := "sha256:" + strings.Repeat("b", 64)
@@ -281,6 +287,7 @@ func TestDirectCommandOutcomesAreAudited(t *testing.T) {
 
 // I6: one bind rule with the agent: same source and target, and no read-only bind made writable.
 func TestDirectBlockersBindRule(t *testing.T) {
+	t.Parallel()
 	old := &protocol.Container{ID: "old", Mounts: []protocol.Mount{{Kind: protocol.MountBind, Source: "/srv", Target: "/data"}, {Kind: protocol.MountBind, Source: "/ro", Target: "/ro", ReadOnly: true}}}
 	for name, c := range map[string]struct {
 		m  protocol.Mount
@@ -302,6 +309,7 @@ func TestDirectBlockersBindRule(t *testing.T) {
 
 // I8: each host-level setting is refused without the opt-in and accepted with it.
 func TestDirectBlockersHostLevel(t *testing.T) {
+	t.Parallel()
 	bindMode := func(src string, readOnly bool) func(*protocol.DeploymentService) {
 		return func(s *protocol.DeploymentService) {
 			s.Mounts = []protocol.Mount{{Kind: protocol.MountBind, Source: src, Target: "/mnt", ReadOnly: readOnly}}
@@ -399,6 +407,7 @@ func TestDirectBlockersHostLevel(t *testing.T) {
 
 // A recreate target adopted after the API's pre-check is refused when the command row is created.
 func TestCreateDirectCommandRefusesATargetAdoptedMeanwhile(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -426,6 +435,7 @@ func TestCreateDirectCommandRefusesATargetAdoptedMeanwhile(t *testing.T) {
 // A real answer committed while the deadline sweep waits on the row keeps its outcome, and the
 // sweep writes no outcome row for it.
 func TestSweepLeavesARowSettledMeanwhile(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	if st.driver != "postgres" {
 		t.Skip("interleaving needs real row locks")

@@ -29,6 +29,7 @@ func payloadConfig(t *testing.T) (*config.Config, []byte) {
 // The encryption key must ride in the capsule: users.totp_secret_enc is AES-GCM under it, so
 // a restore without it hands the operator a database whose MFA secrets are gone for good.
 func TestCollectCarriesTheEncryptionKey(t *testing.T) {
+	t.Parallel()
 	cfg, key := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "1.0.0")
 	if err != nil {
@@ -59,6 +60,7 @@ func TestCollectCarriesTheEncryptionKey(t *testing.T) {
 // A restore must come back paired, not half-paired: recovery.pub is public and the capsule is
 // sealed to that very key, so it rides along whenever the instance has one.
 func TestCollectCarriesTheRecoveryPublicKeyWhenPaired(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	ctx := context.Background()
 
@@ -110,6 +112,7 @@ func findFile(files []recoveryclient.File, path string) *recoveryclient.File {
 }
 
 func TestCollectRefusesAShortKey(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	cfg.Security.EncryptionKey = cfg.Security.EncryptionKey[:16]
 	if _, err := backup.Collect(context.Background(), cfg, "1.0.0"); err == nil {
@@ -120,6 +123,7 @@ func TestCollectRefusesAShortKey(t *testing.T) {
 // The store runs in WAL mode, so a plain read of the main file misses every commit still in
 // the -wal. The snapshot must carry a row committed moments ago and never checkpointed.
 func TestSnapshotSeesUncheckpointedCommit(t *testing.T) {
+	t.Parallel()
 	cfg, st := sqliteInstance(t)
 	ctx := context.Background()
 	if err := st.Settings().SetSetting(ctx, "canary", "still-in-the-wal"); err != nil {
@@ -153,6 +157,7 @@ func TestSnapshotSeesUncheckpointedCommit(t *testing.T) {
 // A driver the collectors cannot snapshot must refuse, not seal a keys-and-config capsule
 // that a receipt would then call a backup.
 func TestCollectRefusesADriverItCannotSnapshot(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	cfg.Database.Driver = "postgres"
 	if _, err := backup.Collect(context.Background(), cfg, "1.0.0"); !errors.Is(err, backup.ErrNoDatabaseSnapshot) {
@@ -229,6 +234,7 @@ func TestRestorePreservesKeysAndRevokesOnlySnapshotGrants(t *testing.T) {
 
 // The drill compares the restored database against the schema the capsule was taken from.
 func TestCollectPinsTheSchemaVersion(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "1.0.0")
 	if err != nil {

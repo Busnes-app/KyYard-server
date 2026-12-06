@@ -9,6 +9,7 @@ import (
 )
 
 func TestApplicationReplacementBundles(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -73,6 +74,7 @@ func TestApplicationReplacementBundles(t *testing.T) {
 	}
 }
 func TestApplicationReplacementConcurrentWriters(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

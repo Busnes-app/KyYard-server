@@ -30,6 +30,7 @@ func (k agentKey) request(token []byte, name string) store.EnrollmentRequest {
 }
 
 func TestEnrollmentTokenIsSingleUseAndBound(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -147,6 +148,7 @@ func TestEnrollmentTokenIsSingleUseAndBound(t *testing.T) {
 }
 
 func TestEndpointApprovalBindsFingerprintAndTerminalStates(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()

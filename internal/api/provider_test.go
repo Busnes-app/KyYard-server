@@ -29,6 +29,7 @@ import (
 )
 
 func TestProviderConfigurationSecretsAndPermissions(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	admin := loginAs(t, srv, st, "provideradmin", "admin")
 	user := loginAs(t, srv, st, "provideruser", "user")
@@ -140,6 +141,7 @@ func TestProviderConfigurationSecretsAndPermissions(t *testing.T) {
 // Disabling or removing a provider ends the sessions its sign-ins made: once it is gone its
 // back-channel logout cannot, and they would otherwise last their full TTL.
 func TestRemovingAProviderEndsItsSessions(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	admin := loginAs(t, srv, st, "provideradmin", "admin")
@@ -189,6 +191,7 @@ func TestRemovingAProviderEndsItsSessions(t *testing.T) {
 }
 
 func TestOAuthProviderLoginBindsBrowserProviderAndConsumesState(t *testing.T) {
+	t.Parallel()
 	var challenge string
 	var exchanges int
 	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -283,6 +286,7 @@ func TestOAuthProviderLoginBindsBrowserProviderAndConsumesState(t *testing.T) {
 }
 
 func TestSSOAdmissionRemainsAvailableWhenAttemptMapIsFull(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	cfg.Security.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")}
 	p := sso.Provider{ID: "idp_capacity", Kind: "oauth2", Enabled: true, ClientID: "yard", AuthorizationURL: "https://identity.example.test/authorize"}
@@ -310,6 +314,7 @@ func TestSSOAdmissionRemainsAvailableWhenAttemptMapIsFull(t *testing.T) {
 // LOWER(username), so creating "Erin" would put two accounts behind one login, and signing in as
 // "erin" would hand the provider an account it never owned (Review Focus 4).
 func TestSSOAutoProvisionRefusesACaseVariantUsername(t *testing.T) {
+	t.Parallel()
 	var challenge string
 	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -376,6 +381,7 @@ func TestSSOAutoProvisionRefusesACaseVariantUsername(t *testing.T) {
 // A directory user refused for a taken username is 409 with a fixed message: the claimed name and
 // the store's text never reach the directory. A bad signature stays 401.
 func TestKySignOnWebhookNameConflictIs409(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServerWith(t, func(c *config.Config) {
 		c.SSO.Enabled = true
 		c.SSO.KySignOnHMACSecret = "webhook-secret-999"
@@ -424,6 +430,7 @@ func postSync(srv http.Handler, body []byte, sig string) *httptest.ResponseRecor
 
 // A provider's username that fails auth.ValidateUsername never becomes an account name.
 func TestSSOAutoProvisionReplacesAnInvalidUsername(t *testing.T) {
+	t.Parallel()
 	var challenge string
 	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

@@ -20,6 +20,7 @@ import (
 // Inventory arrives over the socket, is stored bounded and generation-ordered, and is read back
 // only inside the endpoint's organization with freshness facts. Reads write no audit row.
 func TestInventoryIsStoredAndReadWithFreshness(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -186,6 +187,7 @@ func TestInventoryIsStoredAndReadWithFreshness(t *testing.T) {
 // surfaced as an alert, and the next snapshot from a sane clock is accepted with no operator
 // action in between.
 func TestFastClockGenerationIsRefusedThenRecovers(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

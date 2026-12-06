@@ -69,6 +69,7 @@ func serve(container, image map[string]any) func(http.ResponseWriter, *http.Requ
 	}
 }
 func TestInspectionRedactsAndPins(t *testing.T) {
+	t.Parallel()
 	target, container, image := inspectionFixture()
 	calls := []string{}
 	c := fakeInspection(t, func(w http.ResponseWriter, r *http.Request) {
@@ -102,6 +103,7 @@ func TestInspectionRedactsAndPins(t *testing.T) {
 	}
 }
 func TestInspectionRejectsInvalidTargetsBeforeIO(t *testing.T) {
+	t.Parallel()
 	target, _, _ := inspectionFixture()
 	c := fakeInspection(t, func(w http.ResponseWriter, r *http.Request) { t.Error("invalid target reached Docker") })
 	for _, mutate := range []func(*protocol.InspectionTarget){func(t *protocol.InspectionTarget) { t.ContainerID = "named" }, func(t *protocol.InspectionTarget) { t.ContainerID = "../../info" }, func(t *protocol.InspectionTarget) { t.ImageID = "nginx:1" }, func(t *protocol.InspectionTarget) { t.ImageID = "sha256:" + strings.Repeat("B", 64) }, func(t *protocol.InspectionTarget) { t.CreatedUnix = 0 }} {
@@ -113,6 +115,7 @@ func TestInspectionRejectsInvalidTargetsBeforeIO(t *testing.T) {
 	}
 }
 func TestInspectionRefusesChangesAndInvalidFacts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		mutate func(map[string]any, map[string]any)
@@ -199,6 +202,7 @@ func TestInspectionRefusesChangesAndInvalidFacts(t *testing.T) {
 	}
 }
 func TestInspectionBoundsAndFailureRedaction(t *testing.T) {
+	t.Parallel()
 	target, _, _ := inspectionFixture()
 	for _, tc := range []struct {
 		name, body string
@@ -227,6 +231,7 @@ func TestInspectionBoundsAndFailureRedaction(t *testing.T) {
 }
 
 func TestInspectionTmpfsProjection(t *testing.T) {
+	t.Parallel()
 	target, container, image := inspectionFixture()
 	container["HostConfig"].(map[string]any)["Tmpfs"] = map[string]string{"/secret-canary": "ro,size=1m", "/duplicate": "rw"}
 	container["Mounts"] = []any{map[string]any{"Type": "tmpfs", "Destination": "/duplicate", "RW": true}}
@@ -254,6 +259,7 @@ type inspectionTransport func(*http.Request) (*http.Response, error)
 
 func (f inspectionTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestInspectionCapsLongDeadlinesAndRedactsTransportErrors(t *testing.T) {
+	t.Parallel()
 	target, _, _ := inspectionFixture()
 	client := &http.Client{Transport: inspectionTransport(func(r *http.Request) (*http.Response, error) {
 		deadline, ok := r.Context().Deadline()
@@ -273,6 +279,7 @@ func TestInspectionCapsLongDeadlinesAndRedactsTransportErrors(t *testing.T) {
 // The verdict is codes only: the canary fixture has a read-only root, a network off the project
 // network (no Compose label) and a command its image does not set; no value leaks.
 func TestInspectionReportsWhatARecreateWouldDrop(t *testing.T) {
+	t.Parallel()
 	target, container, image := inspectionFixture()
 	out, err := fakeInspection(t, serve(container, image)).InspectContainer(context.Background(), target)
 	if err != nil {
@@ -301,6 +308,7 @@ func TestInspectionReportsWhatARecreateWouldDrop(t *testing.T) {
 
 // Docker copies the image's USER into the container, so only a different user is reported.
 func TestInspectionComparesTheUserWithTheImage(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ container, image, want string }{{"nonroot", "nonroot", "[]"}, {"10001:10001", "", "[user]"}, {"0", "nonroot", "[user]"}} {
 		target, container, image := expressibleFixture()
 		container["Config"].(map[string]any)["User"] = c.container
@@ -314,6 +322,7 @@ func TestInspectionComparesTheUserWithTheImage(t *testing.T) {
 
 // The daemon's default runtime is read once a minute per client, and a container on it is fine.
 func TestInspectionCachesTheDefaultRuntime(t *testing.T) {
+	t.Parallel()
 	target, container, image := expressibleFixture()
 	container["HostConfig"].(map[string]any)["Runtime"] = "nvidia"
 	var infos atomic.Int32
@@ -341,6 +350,7 @@ func TestInspectionCachesTheDefaultRuntime(t *testing.T) {
 // An unreadable default runtime makes the inspection unavailable rather than reporting every
 // container's runtime as unsupported.
 func TestInspectionRefusesAnUnreadableRuntime(t *testing.T) {
+	t.Parallel()
 	target, container, image := expressibleFixture()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1.41/info" {
@@ -358,6 +368,7 @@ func TestInspectionRefusesAnUnreadableRuntime(t *testing.T) {
 // The Engine lists Mounts from a map, unsorted: the same mounts in another order on the second
 // read are not a change.
 func TestInspectionIgnoresMountOrder(t *testing.T) {
+	t.Parallel()
 	target, container, image := expressibleFixture()
 	container["Mounts"] = []any{
 		map[string]any{"Type": "volume", "RW": true, "Name": "shop_data", "Source": "/var/lib/docker/volumes/shop_data/_data", "Destination": "/data"},
@@ -385,6 +396,7 @@ func TestInspectionIgnoresMountOrder(t *testing.T) {
 // without a healthcheck is "none". Anything else, or a count out of bounds, is refused, and the
 // healthcheck's log (its command's output) never leaves the adapter.
 func TestInspectionReportsHealthAndRestarts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		health   any // State.Health; nil leaves it out

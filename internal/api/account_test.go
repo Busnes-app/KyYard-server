@@ -28,7 +28,7 @@ func accountSession(t *testing.T, srv *api.Server, st store.Store, cfg *config.C
 	t.Helper()
 	ctx := context.Background()
 	if u.PasswordHash == "" && u.SSOProvider == "local" {
-		u.PasswordHash, _ = password.Hash(accountPassword)
+		u.PasswordHash = cachedPasswordHash(t, accountPassword)
 	}
 	if err := st.Users().CreateUser(ctx, u); err != nil {
 		t.Fatal(err)
@@ -74,6 +74,7 @@ func want(t *testing.T, w *httptest.ResponseRecorder, status int) {
 }
 
 func TestMFAEnrolmentLifecycle(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	ctx := context.Background()
 	call := accountSession(t, srv, st, cfg, &store.User{ID: "usr_mfa", Username: "mfa", Role: "user", Status: "active", SSOProvider: "local"})
@@ -165,6 +166,7 @@ func enabledMFAUser(t *testing.T, cfg *config.Config, id string) (*store.User, s
 }
 
 func TestMFADisableWithTOTP(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	u, secret := enabledMFAUser(t, cfg, "usr_totp")
 	call := accountSession(t, srv, st, cfg, u)
@@ -177,6 +179,7 @@ func TestMFADisableWithTOTP(t *testing.T) {
 }
 
 func TestAccountRoutesRefuse(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	routes := []string{"/api/account/password", "/api/account/mfa/enrol", "/api/account/mfa/confirm", "/api/account/mfa/disable", "/api/account/mfa/recovery-codes"}
 	for _, path := range routes {
@@ -217,6 +220,7 @@ func TestAccountRoutesRefuse(t *testing.T) {
 }
 
 func TestSelfServicePasswordChange(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	ctx := context.Background()
 	call := accountSession(t, srv, st, cfg, &store.User{ID: "usr_pw", Username: "pw", Role: "user", Status: "active", SSOProvider: "local"})
@@ -259,6 +263,7 @@ func TestSelfServicePasswordChange(t *testing.T) {
 }
 
 func TestSelfServicePasswordChangeRequiresTOTP(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	u, secret := enabledMFAUser(t, cfg, "usr_pwmfa")
 	call := accountSession(t, srv, st, cfg, u)
@@ -271,6 +276,7 @@ func TestSelfServicePasswordChangeRequiresTOTP(t *testing.T) {
 // The self-service routes spend the same per-account budgets as login MFA and the forced
 // change, on the account-keyed limiter a client-key flood cannot evict.
 func TestAccountRoutesShareAccountBudgets(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	call := accountSession(t, srv, st, cfg, &store.User{ID: "usr_share", Username: "share", Role: "user", Status: "active", SSOProvider: "local"})
 	for range 5 {

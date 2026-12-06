@@ -42,10 +42,7 @@ const (
 // seedUser stores a local account with a production-shaped ID and a known password.
 func seedUser(t *testing.T, st store.Store, id, username, role, status string) {
 	t.Helper()
-	hash, err := password.Hash("SuperSecretPass123!")
-	if err != nil {
-		t.Fatal(err)
-	}
+	hash := cachedPasswordHash(t, "SuperSecretPass123!")
 	if err := st.Users().CreateUser(context.Background(), &store.User{ID: id, Username: username, PasswordHash: hash, Role: role, Status: status, SSOProvider: "local"}); err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +69,7 @@ func decodeCode(t *testing.T, w *httptest.ResponseRecorder) string {
 }
 
 func TestAdminRoutesRequirePlatformAdmin(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	member := loginAs(t, srv, st, "bob", "user")
 	before := userCount(t, st)
@@ -95,6 +93,7 @@ func TestAdminRoutesRequirePlatformAdmin(t *testing.T) {
 }
 
 func TestAdminWritesRequireCSRF(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	admin := loginAs(t, srv, st, "alice", "admin")
 	before := userCount(t, st)
@@ -115,6 +114,7 @@ func TestAdminWritesRequireCSRF(t *testing.T) {
 }
 
 func TestAdminCreateOrganization(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	admin := loginAs(t, srv, st, "alice", "admin")
@@ -354,6 +354,7 @@ func loginWith(t *testing.T, srv *api.Server, username, pass string) *http.Cooki
 // The users column is unique by exact case but login matches LOWER(username), so "erin"
 // beside "Erin" would make one login name resolve to two accounts.
 func TestAdminCreateUserRefusesCaseVariant(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	admin := loginAs(t, srv, st, "alice", "admin")
 	seedUser(t, st, "usr_e0000000000000000000000e", "Erin", "user", "active")
@@ -384,6 +385,7 @@ func (s usernameLookupFailsStore) Users() store.UserStore {
 }
 
 func TestAdminCreateUserFailsClosedOnLookupError(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	admin := loginAs(t, srv, st, "alice", "admin")
 	broken := api.NewServer(cfg, usernameLookupFailsStore{st})

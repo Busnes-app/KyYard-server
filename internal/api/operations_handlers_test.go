@@ -14,6 +14,7 @@ import (
 )
 
 func TestRunYAMLPreviewIsScopedAndNeverDispatches(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t)
 	source := `apiVersion: apps/v1
 kind: Deployment
@@ -46,6 +47,7 @@ spec:
 	}
 }
 func TestContainerUpdateCheckUsesImmutableLocalImageAndRegistryPolicy(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixture(t)
 	old := "sha256:" + strings.Repeat("a", 64)
 	remote := "sha256:" + strings.Repeat("b", 64)
@@ -92,6 +94,7 @@ func TestContainerUpdateCheckUsesImmutableLocalImageAndRegistryPolicy(t *testing
 }
 
 func TestNativeYAMLRunRequiresCapabilityAndRetainsManifest(t *testing.T) {
+	t.Parallel()
 	for _, capable := range []bool{false, true} {
 		t.Run(map[bool]string{false: "old-agent", true: "native-agent"}[capable], func(t *testing.T) {
 			caps := append([]string{}, workloadCaps...)

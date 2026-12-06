@@ -186,6 +186,7 @@ func dispatch(action, reference, confirm, expects string) string {
 // container.destroy, configuration read and apply container.configure (never a service token),
 // and the pod terminal container.exec.
 func TestWorkloadRoutesPermissionMatrix(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	commands := f.clusterPath + "/commands"
 	restart := dispatch(protocol.ActionWorkloadRestart, "shop/deployment/web", "", "")
@@ -285,6 +286,7 @@ func (f *workloadFleet) dialPodPath(t *testing.T, who *http.Cookie, suffix strin
 // The workload routes refuse a Docker endpoint with 409 runtime_unsupported, after the action's
 // own permission; TestDockerRoutesRefuseAKubernetesEndpoint is the other direction.
 func TestKubernetesRoutesRefuseADockerEndpoint(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	for _, route := range []struct{ method, path, body string }{
 		{"POST", f.hostPath + "/commands", dispatch(protocol.ActionWorkloadRestart, "shop/deployment/web", "", "")},
@@ -317,6 +319,7 @@ func TestKubernetesRoutesRefuseADockerEndpoint(t *testing.T) {
 // capability the agent lacks (501), a managed workload for read, apply and delete (409, while
 // restart and scale go through), and a malformed command (400); none of them sends a frame.
 func TestWorkloadRefusals(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	commands := f.clusterPath + "/commands"
 	code := func(w *httptest.ResponseRecorder, status int, want string) {
@@ -482,6 +485,7 @@ func TestWorkloadConfigurationAndApplySettle(t *testing.T) {
 // and UID, and a UID the inventory does not know is refused before any frame. Open and close
 // are audited as pod.exec, without argv.
 func TestPodExecOpenCloseAndUIDMismatch(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	start := func(c *websocket.Conn, uid string) {
 		spec := protocol.ExecSpec{Pod: &protocol.PodTarget{Namespace: "shop", Name: "web-7c9", Container: "web", UID: uid}, Argv: []string{"/bin/sh", "secret-argv-must-not-be-audited"}}
@@ -544,6 +548,7 @@ func TestPodExecOpenCloseAndUIDMismatch(t *testing.T) {
 // The agent's close reason reaches the browser only when it is a fixed exec refusal; any other
 // text is replaced by the fixed notice. The slot is free by the time the browser reads the close.
 func TestPodExecCloseReasonPassesOnlyFixedRefusals(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	for reason, want := range map[string]string{"forbidden": "forbidden", "pod_security": "pod_security", "token=secret": "terminal attachment ended; process state may be unknown"} {
 		c, res := f.dialPodPath(t, f.org, "/pods/shop/web-7c9/exec")

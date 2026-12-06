@@ -13,6 +13,7 @@ import (
 
 // An implausible generation is refused and cannot pin the inventory; approval resets it.
 func TestImplausibleGenerationIsRefusedAndApprovalResets(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

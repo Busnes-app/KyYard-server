@@ -4,20 +4,15 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/agent/client"
 	"github.com/Busnes-app/kyyard-server/internal/agent/protocol"
-	"github.com/Busnes-app/kyyard-server/internal/api"
-	"github.com/Busnes-app/kyyard-server/internal/config"
 	"github.com/Busnes-app/kyyard-server/internal/store"
-	"github.com/Busnes-app/kyyard-server/internal/testdb"
 )
 
 // memIdentities is an IdentityStore in memory, standing in for the cluster's Secret.
@@ -48,31 +43,11 @@ func (m *memIdentities) Save(id *client.Identity) error {
 // A cluster agent enrolls through its identity store with cluster facts, advertises only the
 // cluster capabilities, and its inventory arrives with the cluster lists.
 func TestClusterAgentEnrollsAndReportsTheCluster(t *testing.T) {
-	t.Setenv("KY_DATA_DIR", t.TempDir())
-	cfg, err := config.LoadFromEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dbCfg := testdb.Config(t)
-	dbCfg.DataDir = cfg.Database.DataDir
-	cfg.Database = dbCfg
-	cfg.Captcha.Provider = "none"
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	httpSrv := httptest.NewServer(api.NewServer(cfg, st))
-	defer httpSrv.Close()
+	httpSrv, st, _, jar := newClientTestServer(t)
 	ts := st.Tenancy()
-	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
-	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
-	hash, _ := password.Hash("SuperSecretPass123!")
-	_ = st.Users().CreateUser(ctx, &store.User{ID: "usr_admin", Username: "admin", PasswordHash: hash, Role: "user", Status: "active", SSOProvider: "local"})
-	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_admin", Role: store.RoleOrganizationAdmin, Status: "active"})
-	jar := login(t, httpSrv.URL, "admin", "SuperSecretPass123!")
 	access := store.TenantAccess{ActorID: "usr_admin", OrganizationID: "a", EnvironmentID: "env-a"}
 	// Minted in the store: the route renders a manifest, which needs an HTTPS address and a
 	// pinned image this test server does not have.

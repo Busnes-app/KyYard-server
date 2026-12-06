@@ -23,6 +23,7 @@ func withVolumes() store.ApplicationSpec {
 }
 
 func TestApplicationSpecVolumeBounds(t *testing.T) {
+	t.Parallel()
 	if err := store.ValidateApplicationSpec(withVolumes()); err != nil {
 		t.Fatalf("valid volumes refused: %v", err)
 	}
@@ -84,6 +85,7 @@ func TestApplicationSpecVolumeBounds(t *testing.T) {
 // volume name; ValidVolumeName (and so preflight, mapping and comparison on the stored spec)
 // must keep validating it. Only a newly declared name is held to the stricter grammar.
 func TestApplicationSpecOneCharacterVolumeNameStillValidates(t *testing.T) {
+	t.Parallel()
 	spec := withVolumes()
 	spec.Volumes[0].Name = "a"
 	spec.Services[0].Volumes[0].Source = "a"
@@ -96,6 +98,7 @@ func TestApplicationSpecOneCharacterVolumeNameStillValidates(t *testing.T) {
 }
 
 func TestVolumeHostName(t *testing.T) {
+	t.Parallel()
 	if got := store.VolumeHostName("shop", store.DeclaredVolume{Name: "db"}); got != "shop_db" {
 		t.Fatal(got)
 	}
@@ -106,6 +109,7 @@ func TestVolumeHostName(t *testing.T) {
 
 // A spec without volumes must encode exactly as before, so stored revision digests stay valid.
 func TestApplicationSpecVolumesRoundTrip(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(desired("nginx:1"))
 	if strings.Contains(string(raw), "volumes") {
 		t.Fatalf("volume-free spec encoding changed: %s", raw)
@@ -128,6 +132,7 @@ func TestApplicationSpecVolumesRoundTrip(t *testing.T) {
 // A kubernetes extension names declared volumes only, each with a valid class, size and access
 // mode; an empty one is refused, and the digest covers it.
 func TestApplicationSpecKubernetesExtension(t *testing.T) {
+	t.Parallel()
 	good := func() store.ApplicationSpec {
 		spec := withVolumes()
 		spec.Kubernetes = &store.KubernetesExtension{Volumes: map[string]store.KubernetesVolume{
