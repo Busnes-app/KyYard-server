@@ -11,6 +11,7 @@ import (
 // On PostgreSQL the first admin's status is read under a row lock: a status change committed while
 // the creation waits is seen, and no organization is created for a disabled admin.
 func TestCreateOrganizationWithAdminLocksTheUser(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	if st.driver != "postgres" {
 		t.Skip("row locks are PostgreSQL's; SQLite serializes writers")

@@ -25,6 +25,7 @@ func (s *failingPing) Ping(ctx context.Context) error {
 }
 
 func TestHealthReadinessAndShutdown(t *testing.T) {
+	t.Parallel()
 	srv, st, cfg := setupTestServer(t)
 	check := func(s *api.Server, path, method string, status int, body string) {
 		t.Helper()
@@ -53,6 +54,7 @@ func TestHealthReadinessAndShutdown(t *testing.T) {
 }
 
 func TestLoginRejectsForeignOriginBeforeCredentials(t *testing.T) {
+	t.Parallel()
 	srv, _, cfg := setupTestServer(t)
 	for _, origin := range []string{"https://attacker.example", "null", cfg.Server.AppURL + "/path", "http://evil@localhost:8080"} {
 		req := httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(`{}`))
@@ -75,6 +77,7 @@ func TestLoginRejectsForeignOriginBeforeCredentials(t *testing.T) {
 }
 
 func TestOptionalIdentityServicesDisabledByDefault(t *testing.T) {
+	t.Parallel()
 	srv, _, _ := setupTestServer(t)
 	for _, path := range []string{"/api/sso/kysignon/login", "/api/sso/kysignon/callback", "/api/sso/kysignon/sync", "/saml/metadata", "/scim/v2/Users"} {
 		w := httptest.NewRecorder()

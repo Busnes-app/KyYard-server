@@ -9,6 +9,7 @@ import (
 
 // The worst legal snapshot must fit the shared byte limit after shrinking, and text is safe.
 func TestShrinkFitsTheSharedLimitAndClampConforms(t *testing.T) {
+	t.Parallel()
 	s := &Snapshot{}
 	for i := 0; i < MaxContainers; i++ {
 		labels := map[string]string{}
@@ -48,6 +49,7 @@ func TestShrinkFitsTheSharedLimitAndClampConforms(t *testing.T) {
 // Mounts decode at most MaxMounts per container; an absent list stays nil (not reported),
 // an empty one stays empty (reported, none).
 func TestContainerMountsDecodeBounded(t *testing.T) {
+	t.Parallel()
 	var many []string
 	for i := 0; i < MaxMounts+8; i++ {
 		many = append(many, `{"kind":"volume","source":"v","target":"/m`+strings.Repeat("x", i)+`"}`)
@@ -76,6 +78,7 @@ func TestContainerMountsDecodeBounded(t *testing.T) {
 }
 
 func TestClampMounts(t *testing.T) {
+	t.Parallel()
 	s := &Snapshot{Containers: []Container{{Mounts: make([]Mount, MaxMounts+1)}, {}}}
 	s.Containers[0].Mounts[0] = Mount{Kind: "tmpfs", Source: "/srv\nx", Target: "/‮t"}
 	s.Containers[0].Mounts[1] = Mount{Kind: MountBind, Source: "/srv", Target: "/t"}
@@ -97,6 +100,7 @@ func TestClampMounts(t *testing.T) {
 
 // Mounts go before containers do: a host full of mounts keeps every container, each marked.
 func TestShrinkDropsMountsBeforeContainers(t *testing.T) {
+	t.Parallel()
 	s := &Snapshot{}
 	for i := 0; i < MaxContainers; i++ {
 		c := Container{ID: strings.Repeat("c", 64)}
@@ -114,6 +118,7 @@ func TestShrinkDropsMountsBeforeContainers(t *testing.T) {
 // Network attachments are an additive field: an older report decodes unchanged, and a long
 // list is cut while decoding.
 func TestContainerNetworkAttachmentsAreAdditive(t *testing.T) {
+	t.Parallel()
 	old := []byte(`{"containers":[{"id":"c1","name":"web","networks":["shop_default","bridge"]}]}`)
 	var s Snapshot
 	if err := UnmarshalSnapshotBounded(old, &s); err != nil {
@@ -146,6 +151,7 @@ func TestContainerNetworkAttachmentsAreAdditive(t *testing.T) {
 }
 
 func TestClampBoundsNewContainerFields(t *testing.T) {
+	t.Parallel()
 	var nets []NetworkAttachment
 	var names []string
 	for i := 0; i < MaxNetworkAttachments+3; i++ {
@@ -175,6 +181,7 @@ func TestClampBoundsNewContainerFields(t *testing.T) {
 
 // An address is kept only in its own family and without a zone.
 func TestClampClearsMisplacedOrZonedAddresses(t *testing.T) {
+	t.Parallel()
 	bad := []NetworkAttachment{
 		{Name: "zone", IP6: "fe80::1%eth0"},
 		{Name: "v6 in ip", IP: "fd00::2"},

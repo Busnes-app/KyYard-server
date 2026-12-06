@@ -23,6 +23,7 @@ func mustAgentToken(t *testing.T, st store.Store, a store.TenantAccess, scope st
 // An agent token is shown once, stored as a hash, carries its scope, and its creation is
 // audited with the scope and never the secret.
 func TestCreateAgentToken(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	issue := mustAgentToken(t, st, a, store.ScopeMCPRead)
@@ -68,6 +69,7 @@ func TestCreateAgentToken(t *testing.T) {
 }
 
 func TestAgentTokenLimit(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	var last *store.AgentTokenIssue
@@ -86,6 +88,7 @@ func TestAgentTokenLimit(t *testing.T) {
 // kyPulse tokens and agent tokens are separate credentials: neither authenticates, is listed,
 // re-scoped or revoked as the other.
 func TestAgentAndPulseTokensDoNotCross(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -127,6 +130,7 @@ func TestAgentAndPulseTokensDoNotCross(t *testing.T) {
 // operation and the denial is audited; the same token raised to operate passes the role check;
 // lowered again it is denied again; revoked it is denied everything.
 func TestAgentScopeIsTheRole(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	issue := mustAgentToken(t, st, a, store.ScopeMCPRead)
@@ -186,6 +190,7 @@ func TestAgentScopeIsTheRole(t *testing.T) {
 // never-used one counts from creation; use restarts the clock; the sweep takes the rest and
 // leaves kyPulse tokens alone.
 func TestAgentTokenIdleRevocation(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	issue := mustAgentToken(t, st, a, store.ScopeMCPRead)
@@ -232,6 +237,7 @@ func TestAgentTokenIdleRevocation(t *testing.T) {
 
 // RecordAgentAction writes only for a token of the named organization.
 func TestRecordAgentAction(t *testing.T) {
+	t.Parallel()
 	st, a := orgAdmin(t)
 	ctx := context.Background()
 	issue := mustAgentToken(t, st, a, store.ScopeMCPOperate)

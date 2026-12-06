@@ -13,6 +13,7 @@ import (
 // A reader that is not keeping up slows the read instead of losing the log: the sink waits for
 // the queue, so every byte arrives in order, and memory stays bounded by the queue itself.
 func TestASlowReaderSlowsTheReadAndLosesNothing(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 2)
 	var want strings.Builder
 	opts := &Options{Logs: func(ctx context.Context, req protocol.LogRequest, sink func([]byte) error) error {
@@ -62,6 +63,7 @@ func TestASlowReaderSlowsTheReadAndLosesNothing(t *testing.T) {
 // A read waiting on a full queue ends when the stream is cancelled rather than holding the
 // host's log open for a reader that has gone.
 func TestACancelledStreamUnblocksAWaitingRead(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame) // nobody drains
 	ended := make(chan error, 1)
 	opts := &Options{Logs: func(ctx context.Context, req protocol.LogRequest, sink func([]byte) error) error {
@@ -95,6 +97,7 @@ func TestACancelledStreamUnblocksAWaitingRead(t *testing.T) {
 // A cancelled stream stops reading the host and says nothing more: the reader has gone, and
 // there is nobody to tell.
 func TestACancelledStreamStopsReading(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	reading := make(chan struct{})
 	opts := &Options{Logs: func(ctx context.Context, req protocol.LogRequest, sink func([]byte) error) error {
@@ -124,6 +127,7 @@ func TestACancelledStreamStopsReading(t *testing.T) {
 
 // An agent with no runtime says so rather than leaving a request open forever.
 func TestAnAgentWithoutARuntimeClosesTheStream(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 2)
 	readLog(context.Background(), protocol.LogRequest{Stream: "s1"}, &Options{}, out)
 	f := nextFrame(t, out)
@@ -136,6 +140,7 @@ func TestAnAgentWithoutARuntimeClosesTheStream(t *testing.T) {
 // Streams are counted, and the count is what stops one caller from holding readers open on a
 // host. The third is refused rather than queued.
 func TestOnlySoManyStreamsAreOpenAtOnce(t *testing.T) {
+	t.Parallel()
 	live := newStreams()
 	for i := 0; i < maxLogStreams; i++ {
 		if !live.start(string(rune('a'+i)), func() {}) {
@@ -161,6 +166,7 @@ func TestOnlySoManyStreamsAreOpenAtOnce(t *testing.T) {
 // nothing but container.logs cannot deny an administrator a host's logs; an agent refusing
 // earlier would quietly make that split meaningless.
 func TestTheAgentServesAsManyStreamsAsTheProtocolSays(t *testing.T) {
+	t.Parallel()
 	if maxLogStreams != protocol.MaxLogStreamsPerEndpoint {
 		t.Fatalf("the agent serves %d streams while the control plane hands out %d", maxLogStreams, protocol.MaxLogStreamsPerEndpoint)
 	}
@@ -171,6 +177,7 @@ func TestTheAgentServesAsManyStreamsAsTheProtocolSays(t *testing.T) {
 // promises is on what travels, so it has to be applied after the coercion -- an oversized
 // chunk is a protocol violation, and the control plane answers one by ending the stream.
 func TestChunksStayInsideTheBoundAfterCoercion(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 64)
 	// Alternating text and invalid bytes, which is what a read that ends mid-character looks
 	// like: each invalid run becomes a three-byte replacement, so the coerced value is twice

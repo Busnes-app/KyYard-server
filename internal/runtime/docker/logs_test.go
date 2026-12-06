@@ -27,6 +27,7 @@ func frame(stream byte, payload string) []byte {
 // A container without a TTY has its output multiplexed by the daemon. The header is framing,
 // not log text: an operator must never see it, and stdout and stderr are one log to them.
 func TestLogsDemultiplexTheRuntimeStream(t *testing.T) {
+	t.Parallel()
 	var gotQuery url.Values
 	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -66,6 +67,7 @@ func TestLogsDemultiplexTheRuntimeStream(t *testing.T) {
 // The daemon writes one frame per line, so a history request is hundreds of tiny frames. What
 // has already arrived travels as one chunk, not one per line.
 func TestLogsGatherFramesThatHaveArrived(t *testing.T) {
+	t.Parallel()
 	const lines = 170
 	var body, want []byte
 	for i := 1; i <= lines; i++ {
@@ -110,6 +112,7 @@ func TestLogsGatherFramesThatHaveArrived(t *testing.T) {
 // Gathering never holds a line back waiting for the next: a followed container may print once
 // an hour, and the operator must see that line when it is printed.
 func TestLogsHandOnAFrameBeforeWaitingForTheNext(t *testing.T) {
+	t.Parallel()
 	seen := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.EscapedPath(), "/json") {
@@ -146,6 +149,7 @@ func TestLogsHandOnAFrameBeforeWaitingForTheNext(t *testing.T) {
 
 // A container with a TTY writes its log raw, with no framing to strip.
 func TestLogsFromATTYContainerArriveUnchanged(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.EscapedPath(), "/json") {
 			_, _ = w.Write([]byte(`{"Config":{"Tty":true}}`))
@@ -170,6 +174,7 @@ func TestLogsFromATTYContainerArriveUnchanged(t *testing.T) {
 // The sink decides when enough is enough, and its refusal ends the stream rather than being
 // swallowed: the bounds live with the reader that is counting.
 func TestLogsStopWhenTheSinkRefuses(t *testing.T) {
+	t.Parallel()
 	stop := errors.New("that is enough")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.EscapedPath(), "/json") {
@@ -195,6 +200,7 @@ func TestLogsStopWhenTheSinkRefuses(t *testing.T) {
 // The agent is the last thing between a request and a root-equivalent socket, so an identifier
 // that is not one reaches no request at all.
 func TestLogsRefuseAnIdentifierThatIsNotAContainer(t *testing.T) {
+	t.Parallel()
 	asked := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked++ }))
 	defer srv.Close()
@@ -212,6 +218,7 @@ func TestLogsRefuseAnIdentifierThatIsNotAContainer(t *testing.T) {
 // A log that ends is not a failure: a stopped container's log ends immediately, and reporting
 // that as an error would make every finished container look broken.
 func TestAFinishedLogIsNotAFailure(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.EscapedPath(), "/json") {
 			_, _ = w.Write([]byte(`{"Config":{"Tty":false}}`))

@@ -43,6 +43,7 @@ func stepList(res protocol.DeploymentResult) string {
 // Each volume is ensured once, labelled for Compose, under the first service that mounts it and
 // before that service's image step; the replacement mounts what the frame says, and no Binds.
 func TestDeployEnsuresVolumesAndMountsThem(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	withBind(f)
 	req := request(mountedWeb(), mountedDB())
@@ -125,6 +126,7 @@ func TestDeployEnsuresVolumesAndMountsThem(t *testing.T) {
 
 // Only 201 is a created volume; any other status fails the step before a container is touched.
 func TestDeployVolumeFailureTouchesNoContainer(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{500, 200} {
 		f := newFakeDeployEngine(t)
 		withBind(f)
@@ -153,6 +155,7 @@ func TestDeployVolumeFailureTouchesNoContainer(t *testing.T) {
 // project's plain local volume; a foreign one, or a local volume that is a host path by another
 // name, is denied before any container is touched.
 func TestDeployVolumeOwnership(t *testing.T) {
+	t.Parallel()
 	const notOwned, notPresent = "volume_not_owned", "volume_mount_missing"
 	project := map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.volume": "cache"}
 	hostPath := map[string]string{"type": "none", "o": "bind", "device": "/"}
@@ -224,6 +227,7 @@ func TestDeployVolumeOwnership(t *testing.T) {
 
 // The refusals that protect data the definition cannot express carry fixed details.
 func TestDeployVolumeRefusalDetails(t *testing.T) {
+	t.Parallel()
 	for detail, mutate := range map[string]func(*fakeDeployEngine){
 		"anonymous_volume": func(f *fakeDeployEngine) {
 			f.oldContainer["Mounts"] = []any{map[string]any{"Type": "volume", "Name": strings.Repeat("ab", 32), "Destination": "/data", "RW": true}}
@@ -258,6 +262,7 @@ func TestDeployVolumeRefusalDetails(t *testing.T) {
 // A bind the frame keeps must be on the old container with the same source, target and mode;
 // volume and bind mounts no longer refuse the recreate, tmpfs still does.
 func TestDeployBindPrecondition(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		mutate  func(*fakeDeployEngine, *protocol.DeploymentService)
 		outcome string
@@ -305,6 +310,7 @@ func TestDeployBindPrecondition(t *testing.T) {
 
 // Every volume mount must be listed for ensuring, so none escapes the ownership check.
 func TestDeployRefusesAnUnlistedVolumeMount(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	withBind(f)
 	req := request(mountedWeb())
@@ -319,6 +325,7 @@ func TestDeployRefusesAnUnlistedVolumeMount(t *testing.T) {
 // name, target and read-only flag on that service's old container. It cannot move to another
 // service, nor gain write access. A project-owned volume may be shared freely.
 func TestDeployKeepOnlyVolumePerService(t *testing.T) {
+	t.Parallel()
 	const notPresent = "volume_mount_missing"
 	ext := func(rw bool) map[string]any {
 		return map[string]any{"Type": "volume", "Name": "shared_ext", "Destination": "/ext", "RW": rw}
@@ -398,6 +405,7 @@ func decoded(t *testing.T, s protocol.DeploymentService, absent bool) protocol.D
 // request_id): Validate refuses it and nothing is called. "mounts":[] is a definition that drops
 // them, already shown as dropped.
 func TestDeployFrameWithoutMountsKey(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		absent, mounted bool
 		outcome, code   string
@@ -430,6 +438,7 @@ func TestDeployFrameWithoutMountsKey(t *testing.T) {
 // The Engine lists Mounts from a map, unsorted: the same mounts in another order at the
 // recheck are not drift.
 func TestRecheckIgnoresMountOrder(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	withBind(f)
 	f.drift = func(_ string, read int, body map[string]any) {

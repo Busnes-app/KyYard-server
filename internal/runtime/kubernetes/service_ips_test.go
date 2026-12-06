@@ -22,6 +22,7 @@ func refusedServiceIP(name string) error {
 }
 
 func TestStaticServiceIPCreateAndPreserve(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, ip := range []string{"10.96.0.40", "fd00::40"} {
 		t.Run(ip, func(t *testing.T) {
@@ -51,6 +52,7 @@ func TestStaticServiceIPCreateAndPreserve(t *testing.T) {
 }
 
 func TestStaticServiceIPRefusalsBeforeWorkloadWrites(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"allocation", "immutable", "conflict-retry"} {
 		t.Run(phase, func(t *testing.T) {
 			ctx := context.Background()

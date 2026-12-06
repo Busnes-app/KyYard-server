@@ -12,6 +12,7 @@ import (
 )
 
 func TestApplicationComparisonObservations(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -84,6 +85,7 @@ func TestApplicationComparisonObservations(t *testing.T) {
 }
 
 func TestApplicationComparisonUnavailableAndScoped(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

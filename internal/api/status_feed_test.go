@@ -41,6 +41,7 @@ func adminRequest(srv *api.Server, cookie *http.Cookie, csrf, method, path strin
 // An administrator creates a feed and gets its URL once; the URL alone reads RSS 2.0 with no
 // session; a revoked or guessed URL is a plain 404.
 func TestStatusFeedServesRSSAndRevokes(t *testing.T) {
+	t.Parallel()
 	srv, _, cookie, csrf, org := tenantAdminFixture(t)
 	base := "/api/organizations/" + org + "/status-feeds"
 	w := adminRequest(srv, cookie, csrf, "POST", base, map[string]string{"name": "uptime monitor"})
@@ -119,6 +120,7 @@ func feedHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 // Only the organization administrator lists, creates or revokes feeds; every other role and a
 // member of another organization is refused, and nothing is created.
 func TestStatusFeedManagementByRole(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	base := "/api/organizations/" + org + "/status-feeds"
 	w := adminRequest(srv, cookie, csrf, "POST", base, map[string]string{"name": "pager"})
@@ -241,6 +243,7 @@ func TestStatusFeedShowsOnlyEscapedNames(t *testing.T) {
 
 // A kyPulse service token reads the organization but never manages its feeds.
 func TestServiceTokenCannotManageStatusFeeds(t *testing.T) {
+	t.Parallel()
 	srv, _, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	for _, m := range []string{"GET", "POST", "DELETE"} {
@@ -264,6 +267,7 @@ func TestServiceTokenCannotManageStatusFeeds(t *testing.T) {
 // window is keyed on the feed found, never on caller input: a case variant of the token is
 // the same 404 as a guess, not a second budget, and guesses add no per-token window.
 func TestStatusFeedReadsAreRateLimited(t *testing.T) {
+	t.Parallel()
 	srv, _, cookie, csrf, org := tenantAdminFixture(t)
 	w := adminRequest(srv, cookie, csrf, "POST", "/api/organizations/"+org+"/status-feeds", map[string]string{"name": "monitor"})
 	var created struct{ URL string }

@@ -10,6 +10,7 @@ import (
 )
 
 func TestSQLiteCustomPragmaPreservesTenantConstraints(t *testing.T) {
+	t.Parallel()
 	for _, query := range []string{"_pragma=journal_mode(WAL)", "_pragma=foreign_keys(OFF)", "_pragma=foreign_keys=0", "_foreign_keys=off"} {
 		t.Run(query, func(t *testing.T) {
 			ctx := context.Background()
@@ -65,6 +66,7 @@ func TestSQLiteCustomPragmaPreservesTenantConstraints(t *testing.T) {
 // SQLite lets a TEXT primary key hold NULL. A row GetAllSettings cannot read is an error, not a
 // setting that silently vanishes from the map.
 func TestGetAllSettingsReportsAnUnreadableRow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := Open(ctx, config.DatabaseConfig{Driver: "sqlite", DSN: filepath.Join(t.TempDir(), "test.db")})
 	if err != nil {

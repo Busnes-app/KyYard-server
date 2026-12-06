@@ -14,6 +14,7 @@ import (
 // once, grouped, and alters nothing. Once they are resolved it creates the index, which closes the
 // race the admin pre-check leaves (Review Focus 3).
 func TestMigrationRefusesCaseVariantUsernames(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	// Back to a database migrated to 29.
@@ -69,6 +70,7 @@ func TestMigrationRefusesCaseVariantUsernames(t *testing.T) {
 // Renaming onto a taken username is ErrAlreadyExists through either index, exact or
 // case-insensitive, as CreateUser's conflict is, never the driver's text.
 func TestUpdateUserMapsAUsernameConflict(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	for _, u := range []*User{{ID: "u1", Username: "erin"}, {ID: "u2", Username: "frank"}} {

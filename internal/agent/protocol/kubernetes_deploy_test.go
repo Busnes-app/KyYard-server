@@ -26,6 +26,7 @@ func goodKubernetesDeployment(now time.Time) DeploymentRequest {
 // A cluster frame carries its target and every service pulled by digest, with nothing a Docker
 // host needs; a published port may repeat across services, each of which gets its own Service.
 func TestKubernetesDeploymentRequestValidation(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if err := goodKubernetesDeployment(now).Validate(now); err != nil {
 		t.Fatal(err)
@@ -78,6 +79,7 @@ func TestKubernetesDeploymentRequestValidation(t *testing.T) {
 }
 
 func TestKubernetesRemovalRequestValidation(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	good := func() RemovalRequest {
 		return RemovalRequest{Deployment: "3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b", RequestID: "0123456789abcdef0123456789abcdef", Endpoint: "ep_1", Project: "shop", IssuedAt: now, Deadline: now.Add(5 * time.Minute),
@@ -113,6 +115,7 @@ func TestKubernetesRemovalRequestValidation(t *testing.T) {
 // Names are DNS-1123 labels that start with a letter, cut with a digest suffix when too long
 // or shared, and distinct for every service of a definition.
 func TestKubernetesNames(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("a", 64)
 	got := KubernetesNames("Shop.Front", []string{"web", "my_api", "db-", "a-b", "a_b"})
 	if got["web"] != "shop-front-web" || got["my_api"] != "shop-front-my-api" || got["db-"] != "shop-front-db" {
@@ -154,6 +157,7 @@ func TestKubernetesNames(t *testing.T) {
 // A Deployment identity carries its namespace, name, UID, generation and pulled digest and no
 // container field; a Docker identity carries none of the cluster fields.
 func TestKubernetesIdentities(t *testing.T) {
+	t.Parallel()
 	uid := "0f1e2d3c-4b5a-4968-8776-655443322110"
 	good := DeploymentIdentity{Service: "web", Kind: KindDeployment, Namespace: "shop", Name: "shop-web", UID: uid, Generation: 3, ImageDigest: testDigest}
 	result := func(ids ...DeploymentIdentity) DeploymentResult {
@@ -190,6 +194,7 @@ func TestKubernetesIdentities(t *testing.T) {
 
 // The cluster step codes carry only their closed details.
 func TestKubernetesStepCodes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		code, detail string
 		ok           bool
@@ -237,6 +242,7 @@ func TestKubernetesStepCodes(t *testing.T) {
 // A cluster agent may advertise deploy, claims and remove; deployment.pull and deployment.apply stay
 // Docker capabilities, and a Docker agent cannot claim the cluster ones.
 func TestCapabilitiesFitClusterDeployment(t *testing.T) {
+	t.Parallel()
 	if !CapabilitiesFit(RuntimeKubernetes, []string{CapabilityKubernetesInventory, CapabilityPodLogs, CapabilityKubernetesDeploy, CapabilityKubernetesClaims, CapabilityKubernetesRemove}) {
 		t.Fatal("cluster deployment capabilities refused")
 	}
@@ -254,6 +260,7 @@ func TestCapabilitiesFitClusterDeployment(t *testing.T) {
 
 // A workload's KyYard labels are cut like every short field.
 func TestWorkloadLabelsClamp(t *testing.T) {
+	t.Parallel()
 	s := &Snapshot{Kubernetes: &KubernetesInventory{Workloads: []Workload{{Kind: "Deployment", Namespace: "shop", Name: "shop-web", Application: strings.Repeat("a", 100), Instance: "i\nx"}}}}
 	Clamp(s)
 	w := s.Kubernetes.Workloads[0]

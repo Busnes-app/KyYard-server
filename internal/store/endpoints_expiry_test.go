@@ -13,6 +13,7 @@ import (
 
 // Expiry is a property of stored timestamps, so the test moves them rather than the clock.
 func TestEnrollmentExpiryIsEnforcedFromStoredTimestamps(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

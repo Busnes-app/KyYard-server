@@ -123,6 +123,7 @@ func validationFixture(t *testing.T) (*SQLStore, TenantAccess, *Application, str
 }
 
 func TestDeploymentValidationsTable(t *testing.T) {
+	t.Parallel()
 	st, _, _, _, _, _, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	for name, stmt := range map[string]string{
@@ -162,6 +163,7 @@ func TestDeploymentValidationsTable(t *testing.T) {
 }
 
 func TestSettleOpensAValidation(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, run, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	v := updated.Validation
@@ -186,6 +188,7 @@ func TestSettleOpensAValidation(t *testing.T) {
 }
 
 func TestSettleOpensNoValidationForAFailedApply(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -206,6 +209,7 @@ func TestSettleOpensNoValidationForAFailedApply(t *testing.T) {
 
 // A plan_only run's plan applied by hand is a manual apply: validated, never rolled back.
 func TestSettleOfAPlanOnlyRunIsManual(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -232,6 +236,7 @@ func TestSettleOfAPlanOnlyRunIsManual(t *testing.T) {
 // A run that failed after planning names its plan; applied later by hand, the plan is manual:
 // automation is a fact of the apply, not of the run.
 func TestSettleOfAFailedRunsPlanAppliedByHandIsManual(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -256,6 +261,7 @@ func TestSettleOfAFailedRunsPlanAppliedByHandIsManual(t *testing.T) {
 // A deployment a validation dispatched is a rollback: validated, never rolled back itself (the
 // oscillation guard, Review Focus 2).
 func TestSettleOfARollbackNeverRollsBackAgain(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -288,6 +294,7 @@ func TestSettleOfARollbackNeverRollsBackAgain(t *testing.T) {
 }
 
 func TestJudge(t *testing.T) {
+	t.Parallel()
 	running := func(health string, restarts int) *protocol.ContainerInspection {
 		return &protocol.ContainerInspection{State: "running", Health: health, RestartCount: restarts}
 	}
@@ -335,6 +342,7 @@ func TestJudge(t *testing.T) {
 }
 
 func TestBaselineOf(t *testing.T) {
+	t.Parallel()
 	in := &protocol.ContainerInspection{Target: protocol.InspectionTarget{ContainerID: updatedID}, State: "running", Health: "healthy", RestartCount: 4}
 	got, ok := BaselineOf([]Observation{{Service: "web", Presence: PresencePresent, Inspection: in}, {Service: "db", Presence: PresenceGone}})
 	if !ok || len(got) != 1 || !reflect.DeepEqual(got["web"], ServiceBaseline{ContainerID: updatedID, RestartCount: 4}) {
@@ -346,6 +354,7 @@ func TestBaselineOf(t *testing.T) {
 }
 
 func TestPresence(t *testing.T) {
+	t.Parallel()
 	id := protocol.DeploymentIdentity{Service: "web", ContainerID: updatedID, ImageID: imageX}
 	bound := map[string]boundResource{"web": {containerID: updatedID, name: "shop-web"}}
 	now := time.Now()
@@ -370,6 +379,7 @@ func TestPresence(t *testing.T) {
 }
 
 func TestPendingValidations(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, p, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -431,6 +441,7 @@ func TestPendingValidations(t *testing.T) {
 // A tenant's backlog above MaxPendingValidations, all older, still leaves every other
 // organization its rows: the per-organization cut comes before the global bound.
 func TestPendingValidationsIsFairPerOrganization(t *testing.T) {
+	t.Parallel()
 	st, a, _, _, _, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	older := updated.SettledAt.Add(-time.Hour)
@@ -460,6 +471,7 @@ func TestPendingValidationsIsFairPerOrganization(t *testing.T) {
 }
 
 func TestPendingValidationOfAReleasedApplication(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	if err := st.Tenancy().ReleaseApplication(ctx, a, app.ID, updated.InstanceID, "shop"); err != nil {
@@ -472,6 +484,7 @@ func TestPendingValidationOfAReleasedApplication(t *testing.T) {
 }
 
 func TestBeginObservation(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -492,6 +505,7 @@ func TestBeginObservation(t *testing.T) {
 }
 
 func TestFinishValidation(t *testing.T) {
+	t.Parallel()
 	t.Run("vocabulary and audit", func(t *testing.T) {
 		st, _, app, _, _, _, prior, updated := validationFixture(t)
 		ctx := context.Background()
@@ -543,6 +557,7 @@ func TestFinishValidation(t *testing.T) {
 }
 
 func TestMarkRollback(t *testing.T) {
+	t.Parallel()
 	t.Run("applied", func(t *testing.T) {
 		st, a, app, _, _, _, prior, updated := validationFixture(t)
 		ctx := context.Background()
@@ -627,6 +642,7 @@ func reconcileAgain(t *testing.T, st *SQLStore) {
 }
 
 func TestReconcileAfterStartSettlesValidations(t *testing.T) {
+	t.Parallel()
 	t.Run("a window the server missed", func(t *testing.T) {
 		st, a, app, _, _, _, _, updated := validationFixture(t)
 		ctx := context.Background()
@@ -741,6 +757,7 @@ func TestReconcileAfterStartSettlesValidations(t *testing.T) {
 
 // A run the restart failed keeps its deployment, so that deployment's late settle is automated.
 func TestSettleOfARunFailedByReconcileIsAutomated(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -769,6 +786,7 @@ func TestSettleOfARunFailedByReconcileIsAutomated(t *testing.T) {
 }
 
 func TestSettleOfARemovalOpensNoValidation(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -786,6 +804,7 @@ func TestSettleOfARemovalOpensNoValidation(t *testing.T) {
 
 // A finished run takes no deployment: the name is written only while the run is open.
 func TestAttachPolicyRunDeployment(t *testing.T) {
+	t.Parallel()
 	st, _, _, _, _, run, _, updated := validationFixture(t)
 	if err := st.Tenancy().AttachPolicyRunDeployment(context.Background(), run, updated.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("attached to a finished run: %v", err)
@@ -795,6 +814,7 @@ func TestAttachPolicyRunDeployment(t *testing.T) {
 // The live loop decides a named rollback from its deployment: waiting while it is applying or an
 // unexpired plan, applied once it settled succeeded, interrupted when it failed, expired or is gone.
 func TestDecideNamedRollbacks(t *testing.T) {
+	t.Parallel()
 	undecided := func(t *testing.T, st *SQLStore, a TenantAccess, app *Application, updated *Deployment) {
 		t.Helper()
 		if err := st.Tenancy().DecideNamedRollbacks(context.Background()); err != nil {

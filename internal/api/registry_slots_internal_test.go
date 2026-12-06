@@ -8,6 +8,7 @@ import (
 // One organization stops at its quota; the pool holds four busy organizations and refuses a
 // fifth until a slot comes back.
 func TestRegistrySlots(t *testing.T) {
+	t.Parallel()
 	s := &Server{registrySlots: make(chan struct{}, registrySlotsTotal)}
 	take := func(org string) func() {
 		t.Helper()

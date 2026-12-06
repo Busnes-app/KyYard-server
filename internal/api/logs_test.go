@@ -46,6 +46,7 @@ func connectedAgentWithContainer(t *testing.T, ctx context.Context, s *api.Serve
 // the endpoint is asked for the container that name resolved to, and what the container wrote
 // comes back as text.
 func TestLogsStreamFromTheEndpointToTheReader(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -96,6 +97,7 @@ func TestLogsStreamFromTheEndpointToTheReader(t *testing.T) {
 // A read-only member may look at a container but not at what it printed: a log carries
 // whatever the application wrote, which is where credentials and customer data turn up.
 func TestLogsAreRefusedToAReadOnlyMember(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -123,6 +125,7 @@ func TestLogsAreRefusedToAReadOnlyMember(t *testing.T) {
 // The request's bounds are the product's promise: an endpoint that writes forever ends the
 // request at the limit, and says so rather than looking like the whole log.
 func TestALongLogIsTruncatedAndSaysSo(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -159,6 +162,7 @@ func TestALongLogIsTruncatedAndSaysSo(t *testing.T) {
 // Search filters what the reader sees without changing what the request may cost: the bounds
 // count every line read, or a filter that matches nothing would read the whole log.
 func TestSearchFiltersLinesAndDownloadNamesAFile(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -190,6 +194,7 @@ func TestSearchFiltersLinesAndDownloadNamesAFile(t *testing.T) {
 // An endpoint that is not connected has no log to give, and the reader is told immediately
 // rather than held open against a host nobody is talking to.
 func TestLogsFromADisconnectedEndpointAreRefused(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -261,6 +266,7 @@ func logRequest(ctx context.Context, s *api.Server, cookie *http.Cookie, path st
 // Following sends the log as events, marks a gap where the reader fell behind, and says when
 // the stream ended: a hole in a log an operator is reading during an incident must be visible.
 func TestFollowingSendsEventsAndMarksGaps(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -299,6 +305,7 @@ func TestFollowingSendsEventsAndMarksGaps(t *testing.T) {
 // A history request arrives as a burst of small frames, one line each for a container without
 // a TTY. The reader gets every line and no gap: a burst is the ordinary case, not a slow reader.
 func TestABurstOfSmallChunksArrivesWhole(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -334,6 +341,7 @@ func TestABurstOfSmallChunksArrivesWhole(t *testing.T) {
 // When the reader goes, the agent is told to stop. Otherwise a closed browser tab would leave
 // a reader running on the host until its own budget expired.
 func TestAClosedReaderCancelsTheStreamOnTheEndpoint(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -365,6 +373,7 @@ func TestAClosedReaderCancelsTheStreamOnTheEndpoint(t *testing.T) {
 // logs of a host during an incident -- which only works if the agent's own limit is not lower,
 // so the stub here enforces the same one the agent does.
 func TestStreamLimitsAreHeldPerReaderAndPerEndpoint(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -422,6 +431,7 @@ func TestStreamLimitsAreHeldPerReaderAndPerEndpoint(t *testing.T) {
 // Taking a role away ends what it was letting someone see, in the request that takes it rather
 // than whenever the stream happens to end.
 func TestWithdrawingAccessEndsALiveStream(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -451,6 +461,7 @@ func TestWithdrawingAccessEndsALiveStream(t *testing.T) {
 // The event stream must stay two channels: what the container wrote, and what the control
 // plane says about it.
 func TestContainerOutputCannotForgeTheControlPlanesChannel(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -504,6 +515,7 @@ func TestContainerOutputCannotForgeTheControlPlanesChannel(t *testing.T) {
 // that answers. A stream is built to outlive it, so it must set a deadline of its own -- or an
 // operator watching a log loses it mid-incident with none of the markers this handler promises.
 func TestAStreamOutlivesTheServersWriteTimeout(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -547,6 +559,7 @@ func TestAStreamOutlivesTheServersWriteTimeout(t *testing.T) {
 // When the last socket goes, the readers waiting on it are told so rather than held open until
 // their own deadline: an endpoint that has gone is an answer.
 func TestADisconnectEndsTheStreamsWaitingOnIt(t *testing.T) {
+	t.Parallel()
 	s, st, httpSrv := logServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

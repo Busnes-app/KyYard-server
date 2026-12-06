@@ -13,6 +13,7 @@ import (
 )
 
 func TestRegistryRoutes(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -153,6 +154,7 @@ func TestRegistryRoutes(t *testing.T) {
 
 // With KY_REGISTRY_ALLOW_PRIVATE on, an organization admin may set allow_private.
 func TestRegistryPrivateOptIn(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServerWith(t, func(c *config.Config) { c.Registry.AllowPrivate = true })
 	ctx := context.Background()
 	if err := st.Tenancy().CreateOrganization(ctx, &store.Organization{ID: "a", Name: "Org a"}); err != nil {

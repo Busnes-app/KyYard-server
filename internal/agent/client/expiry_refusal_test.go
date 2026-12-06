@@ -21,6 +21,7 @@ import (
 // Exercise the authenticated session, including a subsequent useful request and
 // an expired replay. A refusal alone must not hide a lost socket or replay cache.
 func TestExpiryOnlyGrantKeepsSession(t *testing.T) {
+	t.Parallel()
 	for _, family := range []string{"exec", "inspection", "configuration"} {
 		for _, timing := range []string{"past", "future"} {
 			t.Run(family+"/"+timing, func(t *testing.T) {
@@ -207,6 +208,7 @@ func exerciseExpiryGrant(t *testing.T, family, timing string, wrongScope bool) {
 }
 
 func TestInspectionConnectionHistoryIsBounded(t *testing.T) {
+	t.Parallel()
 	for _, configuration := range []bool{false, true} {
 		t.Run(fmt.Sprint(configuration), func(t *testing.T) {
 			req := inspectionRequest()

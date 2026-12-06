@@ -6,6 +6,7 @@ import (
 )
 
 func TestInspectionRegistryAdmissionAndConnectionIsolation(t *testing.T) {
+	t.Parallel()
 	var r inspectionRegistry
 	c := &agentConn{endpointID: "host"}
 	first := r.open(c, "actor", "org")

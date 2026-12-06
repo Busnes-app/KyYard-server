@@ -16,6 +16,7 @@ import (
 // enrollment Secret; the call is audited with the list. Without a pinned image it is refused. A Docker endpoint has no
 // manifest, a bad list is refused, and a member who may not enroll learns nothing.
 func TestEndpointManifestRoute(t *testing.T) {
+	t.Parallel()
 	f := newRuntimeFleet(t)
 	route := func(id string) string { return "/api/organizations/a/endpoints/" + id + "/manifest" }
 	w := tenantRequest(f.s, f.admin, "POST", route(f.cluster.id), `{"namespaces":["shop","billing"]}`, true)

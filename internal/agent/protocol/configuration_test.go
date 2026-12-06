@@ -52,6 +52,7 @@ func validConfiguration() ContainerConfiguration {
 }
 
 func TestConfigurationValid(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	if err := c.Validate(configTarget(), configNow); err != nil {
 		t.Fatal(err)
@@ -62,6 +63,7 @@ func TestConfigurationValid(t *testing.T) {
 }
 
 func TestConfigurationRefusals(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("v", MaxDeploymentEnvValueBytes+1)
 	cases := map[string]func(*ContainerConfiguration){
 		"env count": func(c *ContainerConfiguration) {
@@ -141,6 +143,7 @@ func TestConfigurationRefusals(t *testing.T) {
 }
 
 func TestConfigurationEnvValueKeepsNewlineAndEquals(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	c.Env = []EnvEntry{{Name: "K", Value: "a=b\nc=d"}}
 	if err := c.Validate(configTarget(), configNow); err != nil {
@@ -149,6 +152,7 @@ func TestConfigurationEnvValueKeepsNewlineAndEquals(t *testing.T) {
 }
 
 func TestConfigurationEnvNames(t *testing.T) {
+	t.Parallel()
 	for name, ok := range map[string]bool{"a.b": true, "1x": true, "lower": true, "": false, "A=B": false, "A\x00": false, strings.Repeat("a", 128): true, strings.Repeat("a", 129): false} {
 		c := validConfiguration()
 		c.Env = []EnvEntry{{Name: name}}
@@ -164,6 +168,7 @@ func TestConfigurationEnvNames(t *testing.T) {
 }
 
 func TestConfigurationGrantLifetime(t *testing.T) {
+	t.Parallel()
 	o := ConfigurationOpen{Request: "r", Endpoint: "e", Actor: "a", Connection: make([]byte, 32), Expires: configNow.Add(22 * time.Second), Target: configTarget()}
 	if err := o.ValidateFor(configNow, RuntimeDocker); err != nil {
 		t.Fatal(err)
@@ -178,6 +183,7 @@ func TestConfigurationGrantLifetime(t *testing.T) {
 }
 
 func TestConfigurationResult(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	if (ConfigurationResult{Request: "r1", Status: "ok"}).Validate() == nil {
 		t.Fatal("ok without a result")
@@ -199,6 +205,7 @@ func TestConfigurationResult(t *testing.T) {
 }
 
 func TestConfigurationMaximalFitsFrame(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	c.Env = nil
 	for i := range MaxDeploymentEnvEntries {
@@ -235,6 +242,7 @@ func fill(s string) []string {
 
 // A setting the agent does not know is named by its Engine key; a read-only tmpfs is carried.
 func TestConfigurationAcceptsHostConfigCodesAndReadOnlyTmpfs(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	c.Unsupported = []string{"resource_limits", "host_config:ShmSize", "host_config:" + strings.Repeat("A", 64)}
 	c.Mounts[2].ReadOnly = true
@@ -245,6 +253,7 @@ func TestConfigurationAcceptsHostConfigCodesAndReadOnlyTmpfs(t *testing.T) {
 
 // A refusal names its field as a FieldError; the text is the wire's, unchanged.
 func TestConfigurationRefusalNamesItsField(t *testing.T) {
+	t.Parallel()
 	for field, mutate := range map[string]func(*ContainerConfiguration){
 		"restart":                       func(c *ContainerConfiguration) { c.Restart = "sometimes" },
 		"networks":                      func(c *ContainerConfiguration) { c.Networks[1].Name = "host" },
@@ -261,6 +270,7 @@ func TestConfigurationRefusalNamesItsField(t *testing.T) {
 }
 
 func TestConfigurationLabelValueBound(t *testing.T) {
+	t.Parallel()
 	c := validConfiguration()
 	c.Labels = map[string]string{"build": strings.Repeat("v", MaxConfigurationLabelValueBytes)}
 	if err := c.Validate(configTarget(), configNow); err != nil {

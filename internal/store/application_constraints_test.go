@@ -13,8 +13,9 @@ import (
 )
 
 func TestApplicationDatabaseScopeAndAtomicAudit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
-	st, err := Open(ctx, testdb.Config(t))
+	st, err := OpenMigratedForTest(t, testdb.Config(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +67,7 @@ func TestApplicationDatabaseScopeAndAtomicAudit(t *testing.T) {
 }
 
 func TestApplicationRevisionDigestMismatch(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	spec := ApplicationSpec{Kind: "compose.v1", Services: []ApplicationService{{Name: "web", Image: "nginx:1"}}}
@@ -81,6 +83,7 @@ func TestApplicationRevisionDigestMismatch(t *testing.T) {
 	}
 }
 func TestApplicationAuditTargetBounds(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	spec := ApplicationSpec{Kind: "compose.v1", Services: []ApplicationService{{Name: "web", Image: "nginx:1"}}}
@@ -113,6 +116,7 @@ func TestApplicationAuditTargetBounds(t *testing.T) {
 }
 
 func TestAuditResourceBoundPreservesLegacy(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	drop := `DROP TRIGGER audit_resource_bound`

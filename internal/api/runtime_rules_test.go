@@ -87,6 +87,7 @@ func expectClose(t *testing.T, ctx context.Context, c *websocket.Conn) string {
 // A hello naming a capability outside the endpoint's runtime is answered capability_mismatch
 // and closed, before approval too; a hello that fits is stored.
 func TestHelloCapabilitiesMustFitTheRuntime(t *testing.T) {
+	t.Parallel()
 	f := newRuntimeFleet(t)
 	pending := enrollClusterAgent(t, f.s, f.st, "usr_envadmin", "cluster-pending")
 	if state := f.endpoint(t, pending.id)["state"]; state != "pending" {
@@ -150,6 +151,7 @@ func TestHelloCapabilitiesMustFitTheRuntime(t *testing.T) {
 // Docker endpoint's no cluster inventory; either violation is snapshot_rejected and the
 // session goes on. The stored snapshot drives cluster_health, present only for Kubernetes.
 func TestSnapshotShapeAndClusterHealth(t *testing.T) {
+	t.Parallel()
 	f := newRuntimeFleet(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -253,6 +255,7 @@ func setEndpointRuntime(t *testing.T, cfg *config.Config, id, runtime string) {
 // runtime_unsupported, before any capability or state check: the Docker routes refuse the
 // cluster, and the application routes refuse an instance of the other runtime's shape.
 func TestDockerRoutesRefuseAKubernetesEndpoint(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, inspecting, "web")
 	api.SetPlanInspectorForTest(h.s, verifiedInspector)
 	var planned store.Deployment

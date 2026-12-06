@@ -17,6 +17,7 @@ func rotateSig(current ed25519.PrivateKey, newPub ed25519.PublicKey) []byte {
 }
 
 func TestRotationWaitsForAcknowledgementAndAllowsOnePendingKey(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()

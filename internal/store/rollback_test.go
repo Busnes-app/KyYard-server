@@ -47,6 +47,7 @@ func setPlan(t *testing.T, st *SQLStore, d *Deployment, edit func(*DeploymentPla
 // Replaces identity ran, at the revision the deployment replaced. A policy update re-applies
 // revision 1, so that revision is 1 too; the prior deployment row is not consulted.
 func TestRollbackTargetReturnsTheReplacedImages(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -69,6 +70,7 @@ func TestRollbackTargetReturnsTheReplacedImages(t *testing.T) {
 }
 
 func TestRollbackTargetIneligibility(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name  string
@@ -161,6 +163,7 @@ func TestRollbackTargetIneligibility(t *testing.T) {
 // The rollback acts as the policy's creator: application.deploy is checked again. A rollback is
 // never itself rolled back.
 func TestRollbackTargetReauthorizesTheCreator(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -184,6 +187,7 @@ func TestRollbackTargetReauthorizesTheCreator(t *testing.T) {
 // PinImages takes the given image instead of resolving the tag: no registry, no pull, and the
 // image must be on the host now.
 func TestPlanDeploymentPinsImages(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, _, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -242,6 +246,7 @@ func TestPlanDeploymentPinsImages(t *testing.T) {
 
 // PinImages is server-set: a client body naming it decodes to nothing.
 func TestPlanRequestNeverDecodesPinImages(t *testing.T) {
+	t.Parallel()
 	var r PlanRequest
 	if err := json.Unmarshal([]byte(`{"pin_images":{"web":"`+imageD+`"},"PinImages":{"web":"`+imageD+`"}}`), &r); err != nil || r.PinImages != nil {
 		t.Fatalf("decoded pins: %+v %v", r.PinImages, err)
@@ -251,6 +256,7 @@ func TestPlanRequestNeverDecodesPinImages(t *testing.T) {
 // Prune keeps a deployment whose automated validation may still roll back: the validation row
 // cascades with it, and with it the rollback decision and the policy's pause.
 func TestPruneKeepsADeploymentWhoseRollbackIsOpen(t *testing.T) {
+	t.Parallel()
 	st, _, _, _, _, _, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -298,6 +304,7 @@ func TestPruneKeepsADeploymentWhoseRollbackIsOpen(t *testing.T) {
 // pruned: a cluster rollback returns to the previous one, which a later apply at the same revision
 // no longer keeps as its revision's newest. A failed apply still goes.
 func TestPruneKeepsTheInstanceAppliesWhileARollbackIsOpen(t *testing.T) {
+	t.Parallel()
 	st, _, _, _, _, _, prior, updated := validationFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

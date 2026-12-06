@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/api"
 	"github.com/Busnes-app/kyyard-server/internal/store"
 )
@@ -21,10 +20,7 @@ const loginTestPassword = "SuperSecretPass123!"
 
 func loginUser(t *testing.T, st store.Store, username, status string) {
 	t.Helper()
-	hash, err := password.Hash(loginTestPassword)
-	if err != nil {
-		t.Fatal(err)
-	}
+	hash := cachedPasswordHash(t, loginTestPassword)
 	if err := st.Users().CreateUser(context.Background(), &store.User{
 		ID: "usr_" + username, Username: username, PasswordHash: hash, Role: "user", Status: status, SSOProvider: "local",
 	}); err != nil {
@@ -47,6 +43,7 @@ func login(t *testing.T, srv *api.Server, peer, username, pass string) (int, str
 // A botnet guessing one account from many addresses never meets the per-IP window, so the
 // typed username backs off on its own, whether or not the account exists.
 func TestLoginBacksOffPerUsername(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	loginUser(t, st, "alice", "active")
 	peer := func(i int) string { return "203.0.113." + strconv.Itoa(i) + ":4000" }
@@ -89,6 +86,7 @@ func TestLoginBacksOffPerUsername(t *testing.T) {
 // as the username backs off on its own. A forged cookie, or one signed for another
 // username, shares the stranger's delay.
 func TestLoginDeviceCookieEscapesAStrangersBackoff(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	loginUser(t, st, "alice", "active")
 	loginUser(t, st, "bob", "active")
@@ -144,6 +142,7 @@ func TestLoginDeviceCookieEscapesAStrangersBackoff(t *testing.T) {
 
 // A host is routinely handed a whole /64; each address in it must not be a fresh window.
 func TestLoginWindowCoversAnIPv6Slash64(t *testing.T) {
+	t.Parallel()
 	srv, _, _ := setupTestServer(t)
 	for i := 1; i <= 20; i++ {
 		peer := "[2001:db8:1:2::" + strconv.FormatInt(int64(i), 16) + "]:4000"
@@ -161,6 +160,7 @@ func TestLoginWindowCoversAnIPv6Slash64(t *testing.T) {
 
 // Client-keyed windows are attacker-minted; filling them must not evict an account's.
 func TestAccountLimitsSurviveAClientKeyFlood(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	loginUser(t, st, "alice", "active")
 	for i := 1; i <= 5; i++ {
@@ -188,6 +188,7 @@ func TestAccountLimitsSurviveAClientKeyFlood(t *testing.T) {
 // Unknown, disabled and wrong-password logins must be indistinguishable by status, body and
 // cost; the disabled case is still recorded for the operator.
 func TestLoginDoesNotEnumerateAccounts(t *testing.T) {
+	t.Parallel()
 	srv, st, _ := setupTestServer(t)
 	loginUser(t, st, "alice", "active")
 	loginUser(t, st, "dora", "disabled")

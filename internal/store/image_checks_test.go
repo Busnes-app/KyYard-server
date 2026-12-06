@@ -30,6 +30,7 @@ func imageCheckCount(t *testing.T, st *SQLStore, instance string) (n int) {
 }
 
 func TestReadImageChecksEmptyWithoutInstance(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := adoptionFixture(t)
 	ctx := context.Background()
 	out, err := st.Tenancy().ReadImageChecks(ctx, a, app.ID)
@@ -47,6 +48,7 @@ func TestReadImageChecksEmptyWithoutInstance(t *testing.T) {
 }
 
 func TestImageChecksClearedBySuccessfulApply(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -71,6 +73,7 @@ func TestImageChecksClearedBySuccessfulApply(t *testing.T) {
 }
 
 func TestImageChecksSurviveAFailedApply(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -87,6 +90,7 @@ func TestImageChecksSurviveAFailedApply(t *testing.T) {
 }
 
 func TestImageChecksCascadeOnRelease(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _ := adoptionFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -230,6 +234,7 @@ func byService(rows []ImageCheck) map[string]ImageCheck {
 }
 
 func TestCheckImageUpdatesVerdicts(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{
 		{Name: "web", Image: "ghcr.io/org/web:1.2"},
 		{Name: "db", Image: "postgres:16"},
@@ -329,6 +334,7 @@ func TestCheckImageUpdatesVerdicts(t *testing.T) {
 }
 
 func TestCheckImageUpdatesRegistryErrors(t *testing.T) {
+	t.Parallel()
 	st, a, app := nginxCheckFixture(t)
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -356,6 +362,7 @@ func TestCheckImageUpdatesRegistryErrors(t *testing.T) {
 
 // Anything the rows describe that changes while the registry is asked refuses the write.
 func TestCheckImageUpdatesRefusesAChangeMidCheck(t *testing.T) {
+	t.Parallel()
 	for name, change := range map[string]func(t *testing.T, ts TenancyStore, a TenantAccess, app *Application){
 		"mapping": func(t *testing.T, ts TenancyStore, a TenantAccess, app *Application) {
 			m, err := ts.ReadApplicationMapping(context.Background(), a, app.ID)
@@ -407,6 +414,7 @@ func TestCheckImageUpdatesRefusesAChangeMidCheck(t *testing.T) {
 // An apply that succeeds while the registry is asked rebinds the containers; the check made
 // before it must not land over it.
 func TestCheckImageUpdatesRefusesASettledApply(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -438,6 +446,7 @@ func TestCheckImageUpdatesRefusesASettledApply(t *testing.T) {
 }
 
 func TestCheckImageUpdatesRefusesMalformedLocalDigests(t *testing.T) {
+	t.Parallel()
 	for _, digest := range []string{"nginx@sha256:" + strings.Repeat("E", 64), "nginx@sha256:" + strings.Repeat("e", 63), "nginx@latest", "nginx@"} {
 		st, a, app, _, _ := imageCheckFixture(t, []ApplicationService{{Name: "web", Image: "nginx:1"}}, map[string][]string{"web": {digest}})
 		org := a
@@ -454,6 +463,7 @@ func TestCheckImageUpdatesRefusesMalformedLocalDigests(t *testing.T) {
 }
 
 func TestCheckImageUpdatesReplacesRows(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "nginx:1"}, {Name: "api", Image: "nginx:2"}}
 	st, a, app, _, snapshot := imageCheckFixture(t, services, map[string][]string{"web": {"nginx@" + digestOf("e")}, "api": {"nginx@" + digestOf("d")}})
 	ctx := context.Background()
@@ -547,6 +557,7 @@ func targetDenials(t *testing.T, st *SQLStore, resource string) (n int) {
 }
 
 func TestCheckImageUpdatesPermissions(t *testing.T) {
+	t.Parallel()
 	st, a, app := nginxCheckFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -584,6 +595,7 @@ func TestCheckImageUpdatesPermissions(t *testing.T) {
 }
 
 func TestCheckImageUpdatesPrivateFlag(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := imageCheckFixture(t, []ApplicationService{{Name: "web", Image: "nginx:1"}}, map[string][]string{"web": {"nginx@" + digestOf("e")}})
 	ctx := context.Background()
 	org := a
@@ -603,6 +615,7 @@ func TestCheckImageUpdatesPrivateFlag(t *testing.T) {
 }
 
 func TestCheckImageUpdateAccess(t *testing.T) {
+	t.Parallel()
 	st, a, app := nginxCheckFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -645,6 +658,7 @@ func TestCheckImageUpdateAccess(t *testing.T) {
 // A client that leaves mid-registry still gets its check audited, as a failure, and the cached
 // rows stay as they were.
 func TestCheckImageUpdatesCancelledAuditsAFailure(t *testing.T) {
+	t.Parallel()
 	st, a, app := nginxCheckFixture(t)
 	ts := st.Tenancy()
 	m, err := ts.ReadApplicationMapping(context.Background(), a, app.ID)
@@ -680,6 +694,7 @@ func TestCheckImageUpdatesCancelledAuditsAFailure(t *testing.T) {
 
 // Only the reference's own repository counts, however the host image spells it.
 func TestLocalRepoDigestRepositoryFilter(t *testing.T) {
+	t.Parallel()
 	nginx, err := registry.ParseReference("nginx:1")
 	if err != nil {
 		t.Fatal(err)
@@ -704,6 +719,7 @@ func TestLocalRepoDigestRepositoryFilter(t *testing.T) {
 
 // A host image carrying only another repository's digest is unknown_local, with no call.
 func TestCheckImageUpdatesForeignLocalDigest(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := imageCheckFixture(t, []ApplicationService{{Name: "web", Image: "nginx:1"}}, map[string][]string{"web": {"ghcr.io/org/nginx@" + digestOf("e")}})
 	org := a
 	org.EnvironmentID = ""

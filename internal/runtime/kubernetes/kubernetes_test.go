@@ -45,6 +45,7 @@ func meta(namespace, name string) metav1.ObjectMeta {
 // Every field the inventory carries is read from the object that holds it, and a Deployment's
 // pod names the Deployment through its ReplicaSet's name.
 func TestSnapshotMapsTheCluster(t *testing.T) {
+	t.Parallel()
 	started := metav1.NewTime(time.Date(2026, 9, 25, 8, 0, 0, 0, time.UTC))
 	controller := true
 	three, storage := int32(3), "fast"
@@ -134,6 +135,7 @@ func TestSnapshotMapsTheCluster(t *testing.T) {
 // A list over its cap is cut, in namespace/name order, and named; a list the ServiceAccount
 // may not read is reported empty and named, and the rest of the cluster is still reported.
 func TestSnapshotCutsAndSurvivesAForbiddenList(t *testing.T) {
+	t.Parallel()
 	var objects []runtime.Object
 	for i := range protocol.MaxClaims + 1 {
 		objects = append(objects, &corev1.PersistentVolumeClaim{ObjectMeta: meta("shop", fmt.Sprintf("data-%04d", i))})
@@ -161,6 +163,7 @@ func TestSnapshotCutsAndSurvivesAForbiddenList(t *testing.T) {
 
 // Lists are read a page of 500 at a time and every page is joined.
 func TestSnapshotPagesWithLimitAndContinue(t *testing.T) {
+	t.Parallel()
 	c, cs := cluster(t)
 	var asked []metav1.ListOptions
 	cs.PrependReactor("list", "namespaces", func(a k8stesting.Action) (bool, runtime.Object, error) {
@@ -179,6 +182,7 @@ func TestSnapshotPagesWithLimitAndContinue(t *testing.T) {
 
 // Facts and a snapshot each read the server version once, through the same call.
 func TestFactsNameTheCluster(t *testing.T) {
+	t.Parallel()
 	c, cs := cluster(t, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "n1"}}, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "n2"}})
 	versionReads := func() int {
 		n := 0
@@ -213,6 +217,7 @@ func logPod(name string, containers ...string) *corev1.Pod {
 // History asks the kubelet for the tail, the timestamps, the window and the byte ceiling, of
 // the pod's only container when none is named.
 func TestLogsAskForTheRequestedWindow(t *testing.T) {
+	t.Parallel()
 	c, _ := cluster(t, logPod("web", "nginx"))
 	var got *corev1.PodLogOptions
 	c.openLog = func(_ context.Context, namespace, pod string, opts *corev1.PodLogOptions) (io.ReadCloser, error) {
@@ -236,6 +241,7 @@ func TestLogsAskForTheRequestedWindow(t *testing.T) {
 // A pod with several containers is refused unless one is named, and a name the pod does not
 // run is refused, both before any log is opened; so is a request that is not for a pod.
 func TestLogsRefuseAnUnnamedOrUnknownContainer(t *testing.T) {
+	t.Parallel()
 	c, _ := cluster(t, logPod("multi", "web", "sidecar"))
 	c.openLog = func(context.Context, string, string, *corev1.PodLogOptions) (io.ReadCloser, error) {
 		t.Error("a log was opened")
@@ -258,6 +264,7 @@ func TestLogsRefuseAnUnnamedOrUnknownContainer(t *testing.T) {
 
 // A follow ends when the reader goes, even with the kubelet silent.
 func TestLogsFollowEndsWhenCancelled(t *testing.T) {
+	t.Parallel()
 	c, _ := cluster(t, logPod("web", "nginx"))
 	reader, writer := io.Pipe()
 	c.openLog = func(_ context.Context, _, _ string, opts *corev1.PodLogOptions) (io.ReadCloser, error) {
@@ -289,6 +296,7 @@ func TestLogsFollowEndsWhenCancelled(t *testing.T) {
 
 // The adapter stops at 10,000 lines, however much more the kubelet sends.
 func TestLogsStopAtTheLineCeiling(t *testing.T) {
+	t.Parallel()
 	c, _ := cluster(t, logPod("web", "nginx"))
 	c.openLog = func(context.Context, string, string, *corev1.PodLogOptions) (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(strings.Repeat("x\n", protocol.MaxLogLines*2))), nil
@@ -307,6 +315,7 @@ func TestLogsStopAtTheLineCeiling(t *testing.T) {
 // list inside a 5 s budget, which reading them one after another would overrun. The fake
 // clientset runs reactors under one lock, so this test serves a real clientset over HTTP.
 func TestSnapshotListsConcurrently(t *testing.T) {
+	t.Parallel()
 	kinds := map[string]string{"nodes": "NodeList", "namespaces": "NamespaceList", "deployments": "DeploymentList", "statefulsets": "StatefulSetList", "daemonsets": "DaemonSetList", "pods": "PodList", "services": "ServiceList", "persistentvolumeclaims": "PersistentVolumeClaimList", "storageclasses": "StorageClassList"}
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

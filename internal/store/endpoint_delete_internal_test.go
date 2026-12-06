@@ -7,6 +7,7 @@ import (
 )
 
 func TestDeleteEndpointRefusesWhileAnApplicationUsesIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a, app, endpoint, _ := adoptionFixture(t)
 	ts := st.Tenancy()

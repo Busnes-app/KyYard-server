@@ -23,6 +23,7 @@ func setupTenantAccess(t *testing.T) (store.Store, store.TenantAccess) {
 	return st, store.TenantAccess{ActorID: "actor", OrganizationID: "a", CorrelationID: "server-request", IPAddress: "127.0.0.1"}
 }
 func TestScopedAuthorizationAndAudit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -99,6 +100,7 @@ func TestScopedAuthorizationAndAudit(t *testing.T) {
 	}
 }
 func TestLiveMembershipAndAccountRevocation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -145,6 +147,7 @@ func TestLiveMembershipAndAccountRevocation(t *testing.T) {
 }
 
 func TestNonMemberDenialLeavesNoTenantAudit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, _ := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -182,6 +185,7 @@ func TestNonMemberDenialLeavesNoTenantAudit(t *testing.T) {
 // Principal is the per-caller key for rate limits, stream slots and agent grants. A service
 // token has no ActorID, so two distinct tokens must not collapse into the same key.
 func TestPrincipalKeysAServiceTokenSeparatelyFromAUser(t *testing.T) {
+	t.Parallel()
 	user := store.TenantAccess{ActorID: "usr_alice"}
 	if got := user.Principal(); got != "usr_alice" {
 		t.Fatalf("user principal = %q", got)

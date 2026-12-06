@@ -15,6 +15,7 @@ import (
 // again. The server re-dispatches precisely when it never heard the first answer, so "I did
 // not see a result" and "it did not happen" must not be conflated by the agent either.
 func TestALedgerSurvivesRestartAndAnswersOnce(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	id := &Identity{EndpointID: "ep_1"}
 	runs := 0
@@ -41,6 +42,7 @@ func TestALedgerSurvivesRestartAndAnswersOnce(t *testing.T) {
 // A command addressed elsewhere is refused without running, and without being remembered:
 // there is nothing to be idempotent about.
 func TestACommandForAnotherEndpointIsRefused(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ran := false
 	opts := &Options{Operate: func(context.Context, protocol.Command) (string, string) {
@@ -59,6 +61,7 @@ func TestACommandForAnotherEndpointIsRefused(t *testing.T) {
 // A deadline already past means the runtime is never touched: the operator's decision has
 // aged out, and acting on it late is worse than not acting.
 func TestAnExpiredCommandIsNotRun(t *testing.T) {
+	t.Parallel()
 	ran := false
 	opts := &Options{Operate: func(context.Context, protocol.Command) (string, string) {
 		ran = true
@@ -72,6 +75,7 @@ func TestAnExpiredCommandIsNotRun(t *testing.T) {
 
 // The ledger is bounded both ways, so a control plane cannot make the agent's disk grow.
 func TestTheLedgerIsBounded(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	l := openLedger(dir)
 	// Filled directly: recording persists the whole file each time, which is right for an
@@ -106,6 +110,7 @@ func TestTheLedgerIsBounded(t *testing.T) {
 // shutdown -- and a worker blocked forever on a loop that has gone would take a quarter of the
 // agent's capacity with it each time, until every command is refused.
 func TestASlotIsReturnedWhenTheSessionEndsBeforeTheResult(t *testing.T) {
+	t.Parallel()
 	running := newBudget()
 	results := make(chan protocol.Result, maxInFlightCommands)
 	for i := 0; i < maxInFlightCommands; i++ {
@@ -137,6 +142,7 @@ func TestASlotIsReturnedWhenTheSessionEndsBeforeTheResult(t *testing.T) {
 // waits on a remote registry -- can never occupy the whole set and leave an operator unable to
 // stop a container during an incident.
 func TestImageActionsCannotTakeEveryCommandSlot(t *testing.T) {
+	t.Parallel()
 	running := newBudget()
 	for i := 0; i < maxInFlightSlowCommands; i++ {
 		if _, _, ok := running.take(protocol.ActionImagePull); !ok {
@@ -159,6 +165,7 @@ func TestImageActionsCannotTakeEveryCommandSlot(t *testing.T) {
 // Pulls and long stop waits share one slow reserve: an operator holding both permissions cannot
 // mix them to fill every slot and leave an administrator's ordinary stop refused.
 func TestMixedLongCommandsPreserveStopCapacity(t *testing.T) {
+	t.Parallel()
 	running := newBudget()
 	if _, _, ok := running.take(protocol.ActionImagePull); !ok {
 		t.Fatal("a pull was refused by a fresh budget")

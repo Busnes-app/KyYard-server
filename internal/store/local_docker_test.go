@@ -12,6 +12,7 @@ import (
 )
 
 func TestLocalDockerBootstrapScopeRestartAndRevocation(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	a.EnvironmentID = ""
 	ctx := context.Background()
@@ -71,6 +72,7 @@ func TestLocalDockerBootstrapScopeRestartAndRevocation(t *testing.T) {
 // On the built-in endpoint, exec, configuration and removal need a platform administrator too:
 // the host runs KyYard itself. Other actions and other endpoints keep the tenant rule.
 func TestLocalDockerProtectedActionsNeedPlatformAdmin(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

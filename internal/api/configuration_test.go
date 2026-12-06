@@ -99,6 +99,7 @@ func TestConfigurationReadForOrganizationAdmin(t *testing.T) {
 }
 
 func TestConfigurationReadCompleteAndUntrusted(t *testing.T) {
+	t.Parallel()
 	f := configurationFixture(t)
 	response := beginConfiguration(f)
 	req := configurationGrant(t, f)
@@ -118,6 +119,7 @@ func TestConfigurationReadCompleteAndUntrusted(t *testing.T) {
 }
 
 func TestConfigurationReadDeniedBelowOrganizationAdmin(t *testing.T) {
+	t.Parallel()
 	f := configurationFixture(t)
 	roles := []store.TenantRole{store.RoleEnvironmentAdmin, store.RoleOperator, store.RoleDeveloper, store.RoleReadOnly}
 	for _, role := range roles {
@@ -147,6 +149,7 @@ func TestConfigurationReadDeniedBelowOrganizationAdmin(t *testing.T) {
 }
 
 func TestConfigurationReadRefusesServiceToken(t *testing.T) {
+	t.Parallel()
 	f := configurationFixture(t)
 	token, _ := serviceAccess(t, f)
 	if w := bearer(f.s, "GET", configurationPath(f), token); w.Code != 403 {
@@ -163,6 +166,7 @@ func TestConfigurationReadRefusesServiceToken(t *testing.T) {
 }
 
 func TestConfigurationReadRefusesManagedContainer(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, append(inspecting, protocol.CapabilityContainerConfigure), "web")
 	w := tenantRequest(h.s, h.admin, "GET", "/api/organizations/a/endpoints/"+h.ag.id+"/containers/"+h.targets[0].ContainerID+"/configuration", "", false)
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "application_managed") {
@@ -171,6 +175,7 @@ func TestConfigurationReadRefusesManagedContainer(t *testing.T) {
 }
 
 func TestConfigurationReadNeedsCapabilityAndDocker(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixtureWith(t, []string{protocol.CapabilityContainerInspect})
 	if w := tenantRequest(f.s, f.admin, "GET", configurationPath(f), "", false); w.Code != 501 {
 		t.Fatalf("no capability: %d %s", w.Code, w.Body.String())
@@ -186,6 +191,7 @@ func TestConfigurationReadNeedsCapabilityAndDocker(t *testing.T) {
 }
 
 func TestConfigurationReadRateLimit(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixtureWith(t, []string{protocol.CapabilityContainerInspect})
 	for i := 1; i <= 13; i++ {
 		w := tenantRequest(f.s, f.admin, "GET", configurationPath(f), "", false)
@@ -197,6 +203,7 @@ func TestConfigurationReadRateLimit(t *testing.T) {
 
 // An answer for a target the inventory has since replaced is not published.
 func TestConfigurationReadRefusesAChangedTarget(t *testing.T) {
+	t.Parallel()
 	f := configurationFixture(t)
 	response := beginConfiguration(f)
 	req := configurationGrant(t, f)
@@ -209,6 +216,7 @@ func TestConfigurationReadRefusesAChangedTarget(t *testing.T) {
 
 // An agent that never answers is a 504, and the grant is cancelled.
 func TestConfigurationReadTimesOut(t *testing.T) {
+	t.Parallel()
 	f := configurationFixture(t)
 	ctx, cancel := context.WithTimeout(f.ctx, 1500*time.Millisecond)
 	defer cancel()

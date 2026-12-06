@@ -21,6 +21,7 @@ func goodDeployment(now time.Time) DeploymentRequest {
 }
 
 func TestDeploymentRequestValidation(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if err := goodDeployment(now).Validate(now); err != nil {
 		t.Fatal(err)
@@ -121,6 +122,7 @@ func withServices(r *DeploymentRequest, n int) {
 }
 
 func TestDeploymentRequestPull(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	for name, mutate := range map[string]func(*DeploymentRequest){
 		"pull":           func(r *DeploymentRequest) { pulled(r, 0, "ghcr.io") },
@@ -252,6 +254,7 @@ func TestDeploymentRequestPull(t *testing.T) {
 }
 
 func TestImagePullHost(t *testing.T) {
+	t.Parallel()
 	d := "@sha256:" + strings.Repeat("e", 64)
 	for ref, want := range map[string]string{
 		"ghcr.io/acme/web" + d:              "ghcr.io",
@@ -272,6 +275,7 @@ func TestImagePullHost(t *testing.T) {
 
 // The caps are wire bounds agents already built against; a change must be deliberate.
 func TestDeploymentCaps(t *testing.T) {
+	t.Parallel()
 	if MaxDeploymentRequestBytes != 327680 || MaxDeploymentRequestBytesLegacy != 196608 || MaxDeploymentResultBytes != 163840 || MaxRegistryAuthHosts != 16 || MaxRegistryAuthSecretBytes != 4096 {
 		t.Fatal("a deployment wire cap changed")
 	}
@@ -288,6 +292,7 @@ func goodRemoval(now time.Time) RemovalRequest {
 }
 
 func TestRemovalRequestValidation(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if err := goodRemoval(now).Validate(now); err != nil {
 		t.Fatal(err)
@@ -339,6 +344,7 @@ func goodResult() DeploymentResult {
 }
 
 func TestDeploymentResultValidation(t *testing.T) {
+	t.Parallel()
 	good := goodResult()
 	if err := good.Validate(); err != nil {
 		t.Fatal(err)
@@ -415,6 +421,7 @@ func TestDeploymentResultValidation(t *testing.T) {
 // Every step code takes exactly the parameter its row names; anything else is refused and never
 // stored (Review Focus 1).
 func TestDeploymentStepCodeDetails(t *testing.T) {
+	t.Parallel()
 	id := strings.Repeat("c", 64)
 	for _, tc := range []struct {
 		code, detail string
@@ -490,6 +497,7 @@ func TestDeploymentStepCodeDetails(t *testing.T) {
 // as an older agent's is the server's job: the protocol never fills a missing code, with or
 // without a request_id (Review Focus 5).
 func TestDeploymentResultCodes(t *testing.T) {
+	t.Parallel()
 	for _, code := range []string{ResultStepFailed, ResultClockSkew, ResultInvalidRequest, ResultWrongEndpoint, ResultBusy, ResultRestarted, ResultUnreadable, CodeLegacy} {
 		r := DeploymentResult{Deployment: "3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b", Outcome: OutcomeDenied, Code: code, Steps: []DeploymentStep{}, Services: []DeploymentIdentity{}}
 		if err := r.Validate(); err != nil {
@@ -509,6 +517,7 @@ func TestDeploymentResultCodes(t *testing.T) {
 }
 
 func TestRequestIDs(t *testing.T) {
+	t.Parallel()
 	for id, ok := range map[string]bool{
 		"0123456789abcdef0123456789abcdef":     true,
 		"3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b": true,
@@ -536,6 +545,7 @@ func TestRequestIDs(t *testing.T) {
 // Only the step that ended the run carries a parameter, and the longest is as many whole
 // unsupported codes as the step bound holds; the frame's every volume adds a step.
 func TestDeploymentResultWorstCaseFitsTheFrame(t *testing.T) {
+	t.Parallel()
 	steps := []string{StepPrecondition, StepPull, StepRecheck, StepRename, StepCreate, StepStop, StepStart, StepRemove}
 	detail := UnsupportedCodes[0]
 	for _, c := range UnsupportedCodes[1:] {
@@ -609,6 +619,7 @@ func mounted(r *DeploymentRequest) {
 }
 
 func TestDeploymentRequestMounts(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	for name, mutate := range map[string]func(*DeploymentRequest){
 		"volume and bind": mounted,
@@ -710,6 +721,7 @@ func TestDeploymentRequestMounts(t *testing.T) {
 }
 
 func TestDeploymentResultVolumeStep(t *testing.T) {
+	t.Parallel()
 	r := DeploymentResult{Deployment: "3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b", Outcome: OutcomeFailed, Code: ResultStepFailed, Steps: []DeploymentStep{{Service: "web", Step: StepVolume, Outcome: OutcomeFailed, Code: "volume_create_failed"}}}
 	if err := r.Validate(); err != nil {
 		t.Fatalf("volume step refused: %v", err)
@@ -719,6 +731,7 @@ func TestDeploymentResultVolumeStep(t *testing.T) {
 // The issue time bounds skew between the server's clock and the agent's, and the deadline is
 // measured from it as well as from the agent's now.
 func TestDeploymentRequestIssuedAt(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	for name, tc := range map[string]struct {
 		mutate func(*DeploymentRequest)
@@ -757,6 +770,7 @@ func TestDeploymentRequestIssuedAt(t *testing.T) {
 }
 
 func TestRemovalRequestIssuedAt(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	r := goodRemoval(now)
 	r.IssuedAt = time.Time{}
@@ -774,6 +788,7 @@ func TestRemovalRequestIssuedAt(t *testing.T) {
 // The result's free detail is gone from the wire: no sentence travels beside the code, and an
 // older agent's is dropped on decode.
 func TestDeploymentResultCarriesNoFreeDetail(t *testing.T) {
+	t.Parallel()
 	r := goodResult()
 	r.Steps = []DeploymentStep{}
 	if raw, _ := json.Marshal(r); strings.Contains(string(raw), `"detail"`) {

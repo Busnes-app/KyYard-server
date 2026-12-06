@@ -9,6 +9,7 @@ import (
 )
 
 func TestImportedApplicationSecrets(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -64,6 +65,7 @@ func TestImportedApplicationSecrets(t *testing.T) {
 	}
 }
 func TestImportAtomicSecretsAndAudit(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

@@ -11,6 +11,7 @@ import (
 )
 
 func TestSamplesAreBoundedScopedAndPruned(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()

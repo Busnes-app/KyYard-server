@@ -103,6 +103,7 @@ var clusterCapabilities = []string{protocol.CapabilityKubernetesInventory, proto
 // the registry, applies through the cluster agent with its target and secret keys, settles with
 // Deployment identities, is validated as unverifiable, and is removed by its instance label.
 func TestKubernetesApplicationOverTheClusterAgent(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	const canary = "cluster-secret-canary"
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1.2, restart: always, ports: [{target: 80, published: 8080}], environment: {TOKEN: "+canary+"}}}")
@@ -173,6 +174,7 @@ func TestKubernetesApplicationOverTheClusterAgent(t *testing.T) {
 
 // A stateful definition stops at the plan, naming each service and why; nothing is sent.
 func TestKubernetesPlanBlockersOverTheAPI(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "db", "services: {db: {image: ghcr.io/org/db:1, volumes: ['data:/var/lib/db']}, web: {image: ghcr.io/org/web:1, restart: on-failure}}\nvolumes: {data: {}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)
@@ -195,6 +197,7 @@ func TestKubernetesPlanBlockersOverTheAPI(t *testing.T) {
 // A namespace the manifest revokes between plan and apply is refused at apply with the plan's
 // k8s_namespace blocker, not a generic adoption change, and nothing is sent.
 func TestKubernetesApplyNamesARevokedNamespace(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)
@@ -218,6 +221,7 @@ func TestKubernetesApplyNamesARevokedNamespace(t *testing.T) {
 
 // A cluster agent without kubernetes.deploy is asked to upgrade, not sent a frame.
 func TestKubernetesApplyNeedsTheCapability(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, protocol.CapabilityKubernetesInventory)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)
@@ -233,6 +237,7 @@ func TestKubernetesApplyNeedsTheCapability(t *testing.T) {
 // Docker routes refuse the cluster; application routes take it, so none of them answers
 // runtime_unsupported for an application mapped to the cluster.
 func TestRuntimeGateMatrix(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	ep := "/api/organizations/a/endpoints/" + h.ag.id
@@ -279,6 +284,7 @@ func TestRuntimeGateMatrix(t *testing.T) {
 // route aimed at a cluster, never told the runtime first. The removal preview's and inspection's
 // permission is endpoint.read, which a viewer holds: they learn the runtime there.
 func TestViewerOnClusterRoutes(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, append(slices.Clone(clusterCapabilities), protocol.CapabilityPodLogs)...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	viewer := loginAs(t, h.s, h.st, "viewer", "user")
@@ -320,6 +326,7 @@ func TestViewerOnClusterRoutes(t *testing.T) {
 // An apply to a cluster whose agent is not connected is refused before anything is recorded:
 // the plan stays planned and can be applied once the agent is back.
 func TestKubernetesApplyToAnOfflineCluster(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)
@@ -344,6 +351,7 @@ func TestKubernetesApplyToAnOfflineCluster(t *testing.T) {
 // Removing an application mapped to a cluster but never applied names the latest revision's
 // services, and a result that removed nothing releases the instance.
 func TestKubernetesRemovalBeforeAnyApply(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)
@@ -370,6 +378,7 @@ func TestKubernetesRemovalBeforeAnyApply(t *testing.T) {
 // An application mapped to a cluster and planned but never applied runs nothing, so its first
 // deployment is not an image update an operate-scope agent token may apply.
 func TestMCPApplyUpdateRefusesAFirstClusterDeployment(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, clusterCapabilities...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)

@@ -21,6 +21,7 @@ import (
 )
 
 func TestInstallerOwnershipRefusesWorkloadMutations(t *testing.T) {
+	t.Parallel()
 	for _, templateOnly := range []bool{false, true} {
 		for _, action := range []string{protocol.ActionWorkloadScale, protocol.ActionWorkloadRestart, protocol.ActionWorkloadDelete} {
 			d := webDeployment()
@@ -46,6 +47,7 @@ func TestInstallerOwnershipRefusesWorkloadMutations(t *testing.T) {
 }
 
 func TestInstallerOwnershipRefusesPodExec(t *testing.T) {
+	t.Parallel()
 	pod := execPod(nil)
 	pod.Labels = map[string]string{installerOwnerLabel: "kyquickstart"}
 	c, got := execClient(t, newFake(nil), pod)
@@ -68,6 +70,7 @@ func controlledBy(apiVersion, kind, name string, uid types.UID) []metav1.OwnerRe
 // metadata only. An owner that is unreadable, gone, of another UID, of a kind the API server does
 // not map or past maxControllerHops refuses too; an unlabelled chain is allowed.
 func TestInstallerOwnershipFollowsPodControllers(t *testing.T) {
+	t.Parallel()
 	managed := map[string]string{installerOwnerLabel: "kyquickstart"}
 	deployment := func(labels map[string]string) runtime.Object {
 		return &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web", UID: "dep-uid", Labels: labels}}

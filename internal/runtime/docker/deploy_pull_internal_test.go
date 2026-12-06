@@ -8,6 +8,7 @@ import (
 // The pull phase is the smaller of 80% of what remains and what remains less one replacement,
 // whatever the service count: a 5-service frame with the full 600 s deadline pulls.
 func TestPullPhase(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		remaining, phase time.Duration
 	}{

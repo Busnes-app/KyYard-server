@@ -49,6 +49,7 @@ func testRemoval(endpoint string) protocol.RemovalRequest {
 }
 
 func TestDeployerRunsOffTheSessionAndDeliversToTheCurrentOne(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	started := make(chan struct{})
 	finish := make(chan struct{})
@@ -124,6 +125,7 @@ func TestDeployerRunsOffTheSessionAndDeliversToTheCurrentOne(t *testing.T) {
 // A frame for the deployment already running gets no answer (a refusal would settle the live
 // row); a different deployment is refused.
 func TestDeployerStaysSilentForTheRunningDeployment(t *testing.T) {
+	t.Parallel()
 	finish := make(chan struct{})
 	started := make(chan struct{})
 	d := newDeployer(context.Background(), t.TempDir(), &Options{Deploy: func(_ context.Context, req protocol.DeploymentRequest, _ func()) protocol.DeploymentResult {
@@ -166,6 +168,7 @@ func TestDeployerStaysSilentForTheRunningDeployment(t *testing.T) {
 
 // Cancelling the root lets the run finish; wait returns only once its result is on disk.
 func TestDeployerWaitsForTheRunToRecord(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	started := make(chan struct{})
 	root, cancel := context.WithCancel(context.Background())
@@ -189,6 +192,7 @@ func TestDeployerWaitsForTheRunToRecord(t *testing.T) {
 
 // A result the server could not read is recorded and sent as unknown with a fixed detail.
 func TestDeployerReplacesAnUnreadableResult(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	d := newDeployer(context.Background(), dir, &Options{Deploy: func(_ context.Context, req protocol.DeploymentRequest, _ func()) protocol.DeploymentResult {
 		return protocol.DeploymentResult{Deployment: req.Deployment, Outcome: "exploded", Steps: []protocol.DeploymentStep{}, Services: []protocol.DeploymentIdentity{}}
@@ -218,6 +222,7 @@ func TestDeployerReplacesAnUnreadableResult(t *testing.T) {
 }
 
 func TestDeployerRefusals(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	calls := 0
 	opts := &Options{Deploy: func(context.Context, protocol.DeploymentRequest, func()) protocol.DeploymentResult {
@@ -276,6 +281,7 @@ func TestDeployerRefusals(t *testing.T) {
 }
 
 func TestDeployerResendsPersistedResults(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ledger := map[string]deploymentEntry{"3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b": {Result: protocol.DeploymentResult{Deployment: "3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b", Outcome: protocol.OutcomeFailed, Code: protocol.ResultStepFailed, Steps: []protocol.DeploymentStep{}, Services: []protocol.DeploymentIdentity{}}, Finished: time.Now().UTC()}, "old": {Result: protocol.DeploymentResult{Deployment: "old"}, Finished: time.Now().Add(-25 * time.Hour)}}
 	raw, _ := json.Marshal(ledger)
@@ -303,6 +309,7 @@ func TestDeployerResendsPersistedResults(t *testing.T) {
 // The session advertises each capability only with its runtime, re-sends the ledger after hello,
 // answers an apply (and a removal when it can), and closes on an oversized frame.
 func TestSessionCarriesDeployments(t *testing.T) {
+	t.Parallel()
 	remove := func(_ context.Context, req protocol.RemovalRequest, _ func()) protocol.DeploymentResult {
 		return protocol.DeploymentResult{Deployment: req.Deployment, Outcome: protocol.OutcomeSucceeded, Steps: []protocol.DeploymentStep{}, Services: []protocol.DeploymentIdentity{}}
 	}
@@ -456,6 +463,7 @@ func sessionCarriesDeployments(t *testing.T, remove func(context.Context, protoc
 // handle runs on the session loop, the only reader of out, so an immediate answer must not wait
 // on a full outbound queue.
 func TestDeployerNeverBlocksTheSessionLoop(t *testing.T) {
+	t.Parallel()
 	d := newDeployer(context.Background(), t.TempDir(), &Options{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -506,6 +514,7 @@ func readResult(t *testing.T, out <-chan outFrame) protocol.DeploymentResult {
 // A removal runs Options.Remove on the root context, is recorded before it is delivered to the
 // session current when it finishes, and replays from the ledger without running again.
 func TestDeployerRunsARemoval(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	started, finish := make(chan struct{}), make(chan struct{})
 	var ranCtx context.Context
@@ -556,6 +565,7 @@ func TestDeployerRunsARemoval(t *testing.T) {
 
 // A removal result persisted by an earlier process replays without touching the runtime.
 func TestDeployerReplaysAPersistedRemoval(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	req := testRemoval("ep_1")
 	ledger, _ := json.Marshal(map[string]deploymentEntry{req.Deployment: {Result: protocol.DeploymentResult{Deployment: req.Deployment, Outcome: protocol.OutcomeFailed, Code: protocol.ResultStepFailed, Steps: []protocol.DeploymentStep{}, Services: []protocol.DeploymentIdentity{}}, Finished: time.Now().UTC()}})
@@ -577,6 +587,7 @@ func TestDeployerReplaysAPersistedRemoval(t *testing.T) {
 // Apply and removal share one slot: a removal while an apply runs is refused, the apply still
 // answers, and a repeat of the running removal is silent.
 func TestDeployerSharesTheSlotWithRemoval(t *testing.T) {
+	t.Parallel()
 	applyStarted, applyFinish := make(chan struct{}), make(chan struct{})
 	removeStarted, removeFinish := make(chan struct{}), make(chan struct{})
 	d := newDeployer(context.Background(), t.TempDir(), &Options{
@@ -637,6 +648,7 @@ func TestDeployerSharesTheSlotWithRemoval(t *testing.T) {
 }
 
 func TestDeployerRemovalRefusals(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 4)
 	raw, _ := json.Marshal(testRemoval("ep_1"))
 	d := newDeployer(context.Background(), t.TempDir(), &Options{})
@@ -673,6 +685,7 @@ func TestDeployerRemovalRefusals(t *testing.T) {
 // A credentialed pull leaves the secret nowhere after the run: not in the ledger file, not in
 // the in-memory ledger, and the runner has cleared the frame's credential map.
 func TestDeployerNeverKeepsTheRegistryCredential(t *testing.T) {
+	t.Parallel()
 	const secret = "topsecret"
 	dir := t.TempDir()
 	var held map[string]protocol.RegistryAuth
@@ -729,6 +742,7 @@ func TestDeployerNeverKeepsTheRegistryCredential(t *testing.T) {
 
 // A skewed frame is answered failed with the fixed detail, runs nothing and is not recorded.
 func TestDeployerReportsClockSkewAsFailed(t *testing.T) {
+	t.Parallel()
 	ran := false
 	d := newDeployer(context.Background(), t.TempDir(), &Options{Deploy: func(context.Context, protocol.DeploymentRequest, func()) protocol.DeploymentResult {
 		ran = true
@@ -755,6 +769,7 @@ func TestDeployerReportsClockSkewAsFailed(t *testing.T) {
 // A run that began changing the host and never recorded a result (the agent restarted) is
 // reported unknown after the restart, re-sent, and answered from the ledger, never run again.
 func TestDeployerStartedMarkerSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	marked := make(chan struct{})
 	release := make(chan struct{})
@@ -798,6 +813,7 @@ func TestDeployerStartedMarkerSurvivesARestart(t *testing.T) {
 // A ledger entry with neither a start nor a result is not pending: loading drops it rather than
 // settling it as restarted, and it is never re-sent.
 func TestDeployerDropsAnEntryThatNeitherStartedNorFinished(t *testing.T) {
+	t.Parallel()
 	if (deploymentEntry{}).pending() {
 		t.Fatal("an empty entry is pending")
 	}
@@ -828,6 +844,7 @@ func TestDeployerDropsAnEntryThatNeitherStartedNorFinished(t *testing.T) {
 // Pruning never drops a run that began and has no result, however old or full the ledger, and
 // re-sending skips it: it has nothing to send yet.
 func TestDeployerPruneKeepsAStartedRun(t *testing.T) {
+	t.Parallel()
 	d := newDeployer(context.Background(), t.TempDir(), &Options{})
 	for i := range deploymentLedgerMax + 5 {
 		id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
@@ -861,6 +878,7 @@ func TestDeployerPruneKeepsAStartedRun(t *testing.T) {
 // A remembered result is replayed whatever the frame carrying its ID: a re-sent frame for a
 // run settled unknown after a restart is answered from the ledger even past its deadline.
 func TestDeployerReplaysTheLedgerPastTheDeadline(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	req := testRequest("ep_1")
 	newDeployer(context.Background(), dir, &Options{}).begin(req.Deployment, req.RequestID)
@@ -888,6 +906,7 @@ func TestDeployerReplaysTheLedgerPastTheDeadline(t *testing.T) {
 // The request ID is echoed on every answer the deployer sends, run or refused, and logged beside
 // the deployment ID at receipt, start and finish; a malformed one is neither echoed nor logged.
 func TestDeployerEchoesAndLogsTheRequestID(t *testing.T) {
+	t.Parallel()
 	var logs strings.Builder
 	d := newDeployer(context.Background(), t.TempDir(), &Options{Log: log.New(&logs, "", 0), Deploy: func(_ context.Context, req protocol.DeploymentRequest, started func()) protocol.DeploymentResult {
 		started()
@@ -924,6 +943,7 @@ func TestDeployerEchoesAndLogsTheRequestID(t *testing.T) {
 // is not a UUID — gets no answer at all, runs nothing and is never recorded: DeploymentResult.
 // Validate requires a UUID, so there is no valid result the deployer could send.
 func TestDeployerIgnoresAnUnattributableFrame(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	var calls atomic.Int32
 	d := newDeployer(context.Background(), dir, &Options{
@@ -973,6 +993,7 @@ func TestDeployerIgnoresAnUnattributableFrame(t *testing.T) {
 // A reconnect re-sends the ledger; those runs changed nothing just now, so the session's first
 // report covers them and none costs a runtime read of its own.
 func TestReplayedResultsDoNotReadTheRuntime(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	dir := t.TempDir()

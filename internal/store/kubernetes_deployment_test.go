@@ -52,6 +52,7 @@ func kubePlanRequest(m *ApplicationMapping) PlanRequest {
 // objects in the instance's namespace, and builds a frame with the target, the pinned pulls and
 // the secret keys, and no Docker field.
 func TestKubernetesPlanAndFrame(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "secret-canary"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -99,6 +100,7 @@ func TestKubernetesPlanAndFrame(t *testing.T) {
 // re-reads the endpoint's granted list and refuses with the plan's k8s_namespace blocker,
 // producing no frame and leaving the row planned.
 func TestKubernetesApplyRefusesARevokedNamespace(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -123,6 +125,7 @@ func TestKubernetesApplyRefusesARevokedNamespace(t *testing.T) {
 // A namespace move is refused once any apply was sent, even one that failed: a timed-out rollout
 // leaves its objects applied in the old namespace, where a removal would never look.
 func TestKubernetesMoveRefusedAfterAFailedApply(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -164,6 +167,7 @@ func TestKubernetesMoveRefusedAfterAFailedApply(t *testing.T) {
 // Turning anonymous pulls off between plan and apply stops a cluster apply the same way it stops
 // a Docker one: the kubelet still needs a registry row or anonymous pull to resolve the tag.
 func TestKubernetesApplyRefusesAnonymousPullTurnedOff(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -185,6 +189,7 @@ func TestKubernetesApplyRefusesAnonymousPullTurnedOff(t *testing.T) {
 // Every definition a Deployment cannot express stops at the plan with its code, all at once,
 // and so does a namespace the manifest no longer grants.
 func TestKubernetesPlanBlockers(t *testing.T) {
+	t.Parallel()
 	spec := ApplicationSpec{Kind: "compose.v1", Volumes: []DeclaredVolume{{Name: "data"}}, Services: []ApplicationService{
 		{Name: "db", Image: "ghcr.io/org/db:1", Volumes: []ApplicationVolume{{Kind: "named", Source: "data", Target: "/var/lib/db"}}},
 		{Name: "web", Image: "ghcr.io/org/web:1", Restart: "on-failure", Ports: []ApplicationPort{{Target: 80, Published: 80, HostIP: "127.0.0.1", Protocol: "tcp"}}},
@@ -223,6 +228,7 @@ func TestKubernetesPlanBlockers(t *testing.T) {
 
 // A cluster agent needs kubernetes.deploy and nothing else to take a plan.
 func TestKubernetesPlanCapability(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -245,6 +251,7 @@ func kubeIdentity(ps PlannedService) protocol.DeploymentIdentity {
 // A cluster result settles with Deployment identities in the planned namespace, names and
 // digests; anything else is refused, and a success advances the instance's revisions.
 func TestSettleKubernetesDeployment(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -294,6 +301,7 @@ func TestSettleKubernetesDeployment(t *testing.T) {
 // Removing a cluster instance names its services and target, not containers; a success releases
 // the instance and marks the application removed.
 func TestRemoveKubernetesApplication(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -342,6 +350,7 @@ func TestRemoveKubernetesApplication(t *testing.T) {
 // A cluster instance's update check reads the running digest off its Deployment in the
 // inventory, only when the Deployment carries the instance's label.
 func TestKubernetesImageCheckReadsTheWorkload(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, ApplicationSpec{Kind: "compose.v1", Services: []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1"}}}, nil)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -385,6 +394,7 @@ var bothChosen = &KubernetesExtension{Volumes: map[string]KubernetesVolume{
 // Chosen named volumes plan as claims <project>-<volume> mounted by their one service, and the
 // frame carries both; the claims are what the agent creates and nothing else.
 func TestKubernetesPlanClaims(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, m := kubernetesPlanFixture(t, claimSpec(bothChosen), nil)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -417,6 +427,7 @@ func TestKubernetesPlanClaims(t *testing.T) {
 // would run the pod on ephemeral storage, so the plan is refused with agent_claims_unsupported.
 // A plan without claims does not need it.
 func TestKubernetesPlanClaimsNeedTheAgent(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, claimSpec(bothChosen), nil)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -449,6 +460,7 @@ func TestKubernetesPlanClaimsNeedTheAgent(t *testing.T) {
 // default class for ""): a PVC for a class that is gone would stay Pending and immutable. A
 // truncated list cannot prove absence and is not held against the plan.
 func TestKubernetesPlanClaimsNeedTheStorageClass(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, claimSpec(bothChosen), nil)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -479,6 +491,7 @@ func TestKubernetesPlanClaimsNeedTheStorageClass(t *testing.T) {
 // A named volume without a choice is k8s_volume with detail choice_required; a bind keeps
 // k8s_volume without one; a volume two services mount is k8s_volume_shared.
 func TestKubernetesPlanVolumeBlockers(t *testing.T) {
+	t.Parallel()
 	unchosen := claimSpec(&KubernetesExtension{Volumes: map[string]KubernetesVolume{"data": bothChosen.Volumes["data"]}})
 	bind := claimSpec(bothChosen)
 	bind.Services[0].Volumes = append(bind.Services[0].Volumes, ApplicationVolume{Kind: "bind", Source: "/srv/db", Target: "/etc/db"})
@@ -514,6 +527,7 @@ func TestKubernetesPlanVolumeBlockers(t *testing.T) {
 // of precondition, remove or a well-formed retained-volume step is still refused, and a
 // malformed service name is refused earlier, by protocol.Validate itself.
 func TestRemoveKubernetesRetainsClaims(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster, m := kubernetesPlanFixture(t, claimSpec(bothChosen), nil)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -564,6 +578,7 @@ func TestRemoveKubernetesRetainsClaims(t *testing.T) {
 // service slug collision with the applied revision (k8s_service_renamed): a new service beside
 // a_b renames a_b's objects, and a_b renamed to a-b would take them over.
 func TestKubernetesPlanRefusesNameCollisions(t *testing.T) {
+	t.Parallel()
 	spec := ApplicationSpec{Kind: "compose.v1", Services: []ApplicationService{{Name: "a_b", Image: "ghcr.io/org/ab:1"}, {Name: "web", Image: "ghcr.io/org/web:1"}}}
 	st, a, app, cluster, m := kubernetesPlanFixture(t, spec, nil)
 	ctx := context.Background()
@@ -617,6 +632,7 @@ func TestKubernetesPlanRefusesNameCollisions(t *testing.T) {
 // (a claim the head revision added that nobody applied) or more (one an older revision left)
 // cannot say which exist.
 func TestRetainedClaimsNameOnlyAnExactCount(t *testing.T) {
+	t.Parallel()
 	kept := protocol.DeploymentStep{Service: "db", Step: protocol.StepVolume, Outcome: protocol.OutcomeSkipped, Detail: protocol.DetailRetained}
 	plan := DeploymentPlan{Namespace: "shop", Services: []PlannedService{{Name: "db", ClaimMounts: []protocol.KubernetesMount{{Claim: "shop-logs"}, {Claim: "shop-data"}}}}}
 	for n, want := range map[int][]string{0: nil, 1: nil, 2: {"shop-data", "shop-logs"}, 3: nil} {
@@ -634,6 +650,7 @@ func TestRetainedClaimsNameOnlyAnExactCount(t *testing.T) {
 // A pinned cluster plan (a rollback's) makes no registry call, but still needs the pulled host's
 // registry row or anonymous pull: the kubelet pulls with what the frame carries.
 func TestKubernetesPinnedPlanNeedsARegistryRow(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, m := kubernetesPlanFixture(t, twoServiceSpec(), map[string]string{"web.TOKEN": "x"})
 	ctx := context.Background()
 	ts := st.Tenancy()

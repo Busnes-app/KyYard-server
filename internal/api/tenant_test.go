@@ -29,6 +29,7 @@ func tenantRequest(s *api.Server, cookie *http.Cookie, method, path, body string
 	return w
 }
 func TestTenantRoutesEnforceScopeAndAudit(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

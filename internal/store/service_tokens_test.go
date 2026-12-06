@@ -20,7 +20,7 @@ import (
 // administrator, and returns the admin's TenantAccess.
 func orgAdmin(t *testing.T) (store.Store, store.TenantAccess) {
 	t.Helper()
-	st, err := store.Open(context.Background(), testdb.Config(t))
+	st, err := store.OpenMigratedForTest(t, testdb.Config(t))
 	if err != nil {
 		t.Fatal(err)
 	}

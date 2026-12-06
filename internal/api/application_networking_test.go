@@ -11,6 +11,7 @@ import (
 )
 
 func TestStaticServiceIPOverAPIAndAgent(t *testing.T) {
+	t.Parallel()
 	h := newClusterHost(t, append(slices.Clone(clusterCapabilities), protocol.CapabilityKubernetesServiceIPs)...)
 	app := h.importApp(t, "shop", "services: {web: {image: ghcr.io/org/web:1, ports: [{target: 80, published: 8080}], environment: {TOKEN: network-secret-canary}}}")
 	h.do(t, "PUT", app+"/mapping", `{"endpoint_id":"`+h.ag.id+`","namespace":"shop"}`, 204)

@@ -12,6 +12,7 @@ import (
 // Cluster lists decode one element at a time up to their caps, a pod's containers too, and a
 // cut list is named; an absent or null inventory stays nil.
 func TestKubernetesSnapshotDecodesBounded(t *testing.T) {
+	t.Parallel()
 	pods := make([]string, 0, MaxPods+3)
 	many := strings.TrimSuffix(strings.Repeat(`{"name":"c"},`, MaxPodContainers+5), ",")
 	pods = append(pods, `{"namespace":"shop","name":"web","containers":[`+many+`]}`)
@@ -44,6 +45,7 @@ func TestKubernetesSnapshotDecodesBounded(t *testing.T) {
 // A pod whose containers were cut while decoding marks "pods" even when the agent named no
 // cut and the pod list itself fits, and marks it once when the agent did.
 func TestPodContainerCutMarksPods(t *testing.T) {
+	t.Parallel()
 	many := strings.TrimSuffix(strings.Repeat(`{"name":"c"},`, 40), ",")
 	pod := `{"namespace":"shop","name":"web","containers":[` + many + `]}`
 	for doc, want := range map[string][]string{
@@ -63,6 +65,7 @@ func TestPodContainerCutMarksPods(t *testing.T) {
 // A cluster inventory many times the shared byte limit fits it after Clamp and Shrink, text is
 // cleaned and cut, the adapter's own truncation names survive, and no list is left nil.
 func TestClampAndShrinkKubernetes(t *testing.T) {
+	t.Parallel()
 	image := strings.Repeat("i", MaxKubeImageBytes+100)
 	k := &KubernetesInventory{}
 	for i := 0; i < MaxPods; i++ {
@@ -102,6 +105,7 @@ func TestClampAndShrinkKubernetes(t *testing.T) {
 }
 
 func TestPodTargetValidation(t *testing.T) {
+	t.Parallel()
 	for target, ok := range map[PodTarget]bool{
 		{Namespace: "shop", Name: "web-7c9d-x2"}:                        true,
 		{Namespace: "shop", Name: "web.v2", Container: "nginx"}:         true,
@@ -122,6 +126,7 @@ func TestPodTargetValidation(t *testing.T) {
 }
 
 func TestLogRequestValidateFor(t *testing.T) {
+	t.Parallel()
 	pod := &PodTarget{Namespace: "shop", Name: "web"}
 	id := strings.Repeat("a", 64)
 	for _, tc := range []struct {
@@ -150,6 +155,7 @@ func TestLogRequestValidateFor(t *testing.T) {
 }
 
 func TestCapabilitiesFitTheRuntime(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		runtime string
 		caps    []string
@@ -174,6 +180,7 @@ func TestCapabilitiesFitTheRuntime(t *testing.T) {
 }
 
 func TestCheckRuntimeShape(t *testing.T) {
+	t.Parallel()
 	cluster := &KubernetesInventory{}
 	for _, tc := range []struct {
 		runtime string
@@ -194,6 +201,7 @@ func TestCheckRuntimeShape(t *testing.T) {
 }
 
 func TestClusterHealth(t *testing.T) {
+	t.Parallel()
 	ready, notReady := Node{Name: "a", Ready: true}, Node{Name: "b"}
 	snap := func(truncated []string, nodes ...Node) *Snapshot {
 		return &Snapshot{ObservedAt: time.Now(), Kubernetes: &KubernetesInventory{Nodes: nodes}, Truncated: truncated}

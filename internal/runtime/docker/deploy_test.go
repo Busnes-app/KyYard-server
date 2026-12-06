@@ -304,6 +304,7 @@ func stepText(s protocol.DeploymentStep) string {
 }
 
 func TestDeployReplacesOneServiceInOrder(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.newStates = []string{healthy}
 	res := f.client().Deploy(context.Background(), request(webService()), func() {})
@@ -372,6 +373,7 @@ func TestDeployReplacesOneServiceInOrder(t *testing.T) {
 // A frame Validate refuses runs nothing and is answered invalid_request; a request ID that is not
 // valid is not echoed.
 func TestDeployRefusesAnInvalidRequestWithoutCalling(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	s := webService()
 	s.Env = map[string]string{"1BAD": "x"}
@@ -388,6 +390,7 @@ func TestDeployRefusesAnInvalidRequestWithoutCalling(t *testing.T) {
 }
 
 func TestDeployKeepsTheProjectNetwork(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.oldContainer["HostConfig"].(map[string]any)["NetworkMode"] = "shop_default"
 	f.oldContainer["NetworkSettings"] = map[string]any{"Networks": map[string]any{"shop_default": map[string]any{}}}
@@ -416,6 +419,7 @@ func TestDeployKeepsTheProjectNetwork(t *testing.T) {
 
 // Settings the container inherited from its image are reproduced by recreation from it.
 func TestDeployAcceptsImageInheritedSettings(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	// Docker copies the image's USER into the container: a non-root image is not a run-time user.
 	inherited := map[string]any{"Healthcheck": map[string]any{"Test": []string{"CMD", "true"}, "Interval": 30000000000}, "WorkingDir": "/srv", "StopSignal": "SIGQUIT", "User": "nonroot"}
@@ -430,6 +434,7 @@ func TestDeployAcceptsImageInheritedSettings(t *testing.T) {
 
 // "NONE", no test and no healthcheck all mean the same: none.
 func TestDeployAcceptsDisabledHealthcheckOnImageWithout(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.oldContainer["Config"].(map[string]any)["Healthcheck"] = map[string]any{"Test": []string{"NONE"}}
 	if res := f.client().Deploy(context.Background(), request(webService()), func() {}); res.Outcome != protocol.OutcomeSucceeded {
@@ -439,6 +444,7 @@ func TestDeployAcceptsDisabledHealthcheckOnImageWithout(t *testing.T) {
 
 // The runtime is compared with the daemon's default, not a fixed name.
 func TestDeployRuntimeFollowsTheDaemonDefault(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.defaultRuntime = "nvidia"
 	f.oldContainer["HostConfig"].(map[string]any)["Runtime"] = "nvidia"
@@ -457,6 +463,7 @@ func TestDeployRuntimeFollowsTheDaemonDefault(t *testing.T) {
 
 // Daemon-default IPC modes are reproduced by recreation on the same daemon.
 func TestDeployAcceptsDaemonDefaultIPCModes(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"", "private", "shareable"} {
 		f := newFakeDeployEngine(t)
 		f.oldContainer["HostConfig"].(map[string]any)["IpcMode"] = mode
@@ -467,6 +474,7 @@ func TestDeployAcceptsDaemonDefaultIPCModes(t *testing.T) {
 }
 
 func TestDeployPreconditionsRefuseBeforeTouchingAnything(t *testing.T) {
+	t.Parallel()
 	host := func(k string, v any) func(*fakeDeployEngine) {
 		return func(f *fakeDeployEngine) { f.oldContainer["HostConfig"].(map[string]any)[k] = v }
 	}
@@ -626,6 +634,7 @@ func TestDeployPreconditionsRefuseBeforeTouchingAnything(t *testing.T) {
 // vocabulary order, and a valid result: an oversized detail would make the agent replace the
 // result with unreadable.
 func TestDeployUnsupportedDetailStaysWithinTheStepBound(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	h := f.oldContainer["HostConfig"].(map[string]any)
 	for k, v := range map[string]any{"Privileged": true, "AutoRemove": true, "ReadonlyRootfs": true, "Tmpfs": map[string]string{"/run": "rw"}, "CapAdd": []string{"ALL"}, "SecurityOpt": []string{"x"}, "Devices": []any{map[string]any{}}, "PidMode": "host", "IpcMode": "host", "Runtime": "runsc", "Memory": 1, "Ulimits": []any{map[string]any{}}, "Sysctls": map[string]string{"a": "b"}, "DeviceRequests": []any{map[string]any{}}, "Init": true, "UsernsMode": "host", "CgroupParent": "/x", "GroupAdd": []string{"a"}, "ExtraHosts": []string{"a:1.1.1.1"}, "Dns": []string{"1.1.1.1"}, "Links": []string{"a:b"}, "NetworkMode": "host", "VolumesFrom": []string{"x"}, "VolumeDriver": "nfs"} {
@@ -644,6 +653,7 @@ func TestDeployUnsupportedDetailStaysWithinTheStepBound(t *testing.T) {
 }
 
 func TestDeployStepFailuresStopTheRun(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		mutate  func(*fakeDeployEngine)
 		outcome string
@@ -700,6 +710,7 @@ func TestDeployStepFailuresStopTheRun(t *testing.T) {
 // The identity refusals the fixture can reach name their code, and the two that concern a
 // started container name it by its full ID.
 func TestDeployIdentityRefusalCodes(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		mutate func(*fakeDeployEngine)
 		step   string
@@ -728,6 +739,7 @@ func TestDeployIdentityRefusalCodes(t *testing.T) {
 }
 
 func TestDeployTimeAndCancellation(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	req := request(webService())
 	req.Deadline = time.Now().Add(-time.Second)
@@ -755,6 +767,7 @@ func TestDeployTimeAndCancellation(t *testing.T) {
 }
 
 func TestDeployRefusesToStartWithoutTimeToFinish(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	req := request(webService())
 	req.Deadline = time.Now().Add(60 * time.Second)
@@ -776,6 +789,7 @@ func TestDeployRefusesToStartWithoutTimeToFinish(t *testing.T) {
 // One not rolled back, here because the old container was stopped and the new one cannot be
 // removed, keeps the start's code.
 func TestDeployIdentityReadFailureNamesTheContainer(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.inspectNewStatus, f.stopStatus, f.removeNewStatus = 500, 304, 500
 	res := f.client().Deploy(context.Background(), request(webService()), func() {})
@@ -794,6 +808,7 @@ func TestDeployIdentityReadFailureNamesTheContainer(t *testing.T) {
 // Every precondition runs before any container is touched: a refused second service leaves the
 // first unreplaced.
 func TestDeployTwoServicesSecondRefusedTouchesNothing(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	db := webService()
 	db.Name, db.ContainerName, db.Replaces.ContainerID, db.Ports = "db", "shop-db-1", strings.Repeat("f", 64), nil
@@ -829,6 +844,7 @@ func TestDeployTwoServicesSecondRefusedTouchesNothing(t *testing.T) {
 
 // A frame whose issue time is far from the host clock is failed with the skew detail and no call.
 func TestDeployReportsClockSkewWithoutCalling(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	req := request(webService())
 	req.IssuedAt = time.Now().Add(-protocol.MaxClockSkew - time.Minute)
@@ -845,6 +861,7 @@ func TestDeployReportsClockSkewWithoutCalling(t *testing.T) {
 // changed Config, HostConfig or Mounts is denied there: that service is untouched, later
 // services are skipped, and a service already replaced stays replaced.
 func TestRecheckDeniesDriftBetweenThePhases(t *testing.T) {
+	t.Parallel()
 	for name, change := range map[string]func(map[string]any){
 		"identity":    func(b map[string]any) { b["Created"] = "2023-11-14T22:13:21Z" },
 		"image":       func(b map[string]any) { b["Image"] = newImage },
@@ -893,6 +910,7 @@ func TestRecheckDeniesDriftBetweenThePhases(t *testing.T) {
 
 // A container removed between the phases is denied at recheck with nothing touched.
 func TestRecheckDeniesAContainerGoneBetweenThePhases(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.drift = func(id string, read int, _ map[string]any) {
 		if id == oldID && read > 1 {
@@ -912,6 +930,7 @@ func TestRecheckDeniesAContainerGoneBetweenThePhases(t *testing.T) {
 
 // A restart between the phases changes State and NetworkSettings only: that is not drift.
 func TestRecheckIgnoresStateAndNetworkSettings(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.drift = func(_ string, read int, body map[string]any) {
 		if read > 1 {
@@ -927,6 +946,7 @@ func TestRecheckIgnoresStateAndNetworkSettings(t *testing.T) {
 // started is called once, after phase one and before the first phase-two call, and never when
 // phase one fails or the deadline guard refuses.
 func TestDeployCallsStartedOnceBeforePhaseTwo(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	marks := []int{}
 	res := f.client().Deploy(context.Background(), request(webService(), dbService()), func() {
@@ -1015,6 +1035,7 @@ func explicitSteps(res protocol.DeploymentResult) string {
 }
 
 func TestDeployExplicitPreservesMACAddress(t *testing.T) {
+	t.Parallel()
 	for _, mac := range []string{"", "02:42:ac:11:00:05"} {
 		t.Run(mac, func(t *testing.T) {
 			f := newFakeDeployEngine(t)
@@ -1041,6 +1062,7 @@ func TestDeployExplicitPreservesMACAddress(t *testing.T) {
 
 // (a), (b): the create body carries every explicit setting and nothing the adapter adds.
 func TestDeployExplicitCreateBody(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	res := f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {})
 	if res.Outcome != protocol.OutcomeSucceeded || res.Validate() != nil {
@@ -1134,6 +1156,7 @@ func TestDeployExplicitCreateBody(t *testing.T) {
 }
 
 func TestDeployExplicitRenamesAndRestoresTheOriginalNameOnFailure(t *testing.T) {
+	t.Parallel()
 	for _, failed := range []bool{false, true} {
 		f := newFakeDeployEngine(t)
 		if failed {
@@ -1169,6 +1192,7 @@ func TestDeployExplicitRenamesAndRestoresTheOriginalNameOnFailure(t *testing.T) 
 
 // A healthcheck of ["NONE"] is Docker's own "disabled" and is sent as-is; nil is the image's.
 func TestDeployExplicitHealthcheckNoneAndNil(t *testing.T) {
+	t.Parallel()
 	for name, hc := range map[string]*protocol.Healthcheck{"none": {Test: []string{"NONE"}}, "nil": nil} {
 		f := newFakeDeployEngine(t)
 		s := explicitService()
@@ -1188,6 +1212,7 @@ func TestDeployExplicitHealthcheckNoneAndNil(t *testing.T) {
 
 // A failed connect fails create with the status; the run does not start the container.
 func TestDeployExplicitConnectFailureFailsCreate(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.connectStatus = 404
 	res := f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {})
@@ -1198,6 +1223,7 @@ func TestDeployExplicitConnectFailureFailsCreate(t *testing.T) {
 
 // (c) A run (no Replaces) is image, create, start and touches no other container.
 func TestDeployExplicitRun(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
@@ -1224,6 +1250,7 @@ func TestDeployExplicitRun(t *testing.T) {
 // (d) A recreate whose new container does not start is rolled back: the new one removed by
 // force, the old renamed back and started again when it was running.
 func TestDeployExplicitRollbackOnStartFailure(t *testing.T) {
+	t.Parallel()
 	for _, wasRunning := range []bool{true, false} {
 		f := newFakeDeployEngine(t)
 		f.startStatus = 500
@@ -1261,6 +1288,7 @@ func TestDeployExplicitRollbackOnStartFailure(t *testing.T) {
 
 // A rollback that cannot finish says so; the start keeps its own code.
 func TestDeployExplicitRollbackFailure(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.startStatus, f.removeNewStatus = 500, 500
 	res := f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {})
@@ -1276,6 +1304,7 @@ func TestDeployExplicitRollbackFailure(t *testing.T) {
 // container that exits right after its start's 204 puts the old one back running under its name,
 // and the old one is never removed.
 func TestDeployWithoutExplicitRollsBack(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.newStates = []string{exited}
 	res := f.client().Deploy(context.Background(), request(webService()), func() {})
@@ -1292,6 +1321,7 @@ func TestDeployWithoutExplicitRollsBack(t *testing.T) {
 // changed command) and the image_config comparison is not made, but what it cannot express
 // (volumes_from) is still refused; a non-explicit deploy refuses both.
 func TestDeployExplicitSkipsUndescribed(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.oldContainer["HostConfig"].(map[string]any)["Privileged"] = true
 	f.oldImageConfig["Cmd"] = []string{"something", "else"}
@@ -1319,6 +1349,7 @@ func TestDeployExplicitSkipsUndescribed(t *testing.T) {
 
 // (g) A new bind is refused unless the operator acknowledged its host path.
 func TestDeployExplicitBindNeedsAcknowledgement(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Mounts = append(s.Mounts, protocol.Mount{Kind: protocol.MountBind, Source: "/srv/data", Target: "/data"})
 	f := newFakeDeployEngine(t)
@@ -1336,6 +1367,7 @@ func TestDeployExplicitBindNeedsAcknowledgement(t *testing.T) {
 // 1a: a failed connect removes the new container and renames the old one back, so a retry
 // finds the host as it was.
 func TestDeployExplicitConnectFailureRestores(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.connectStatus = 500
 	res := f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {})
@@ -1359,6 +1391,7 @@ func TestDeployExplicitConnectFailureRestores(t *testing.T) {
 
 // A failed connect on a run removes the new container; there is no old one to restore.
 func TestDeployExplicitRunConnectFailureRemovesTheNewContainer(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.connectStatus = 500
 	s := explicitService()
@@ -1371,6 +1404,7 @@ func TestDeployExplicitRunConnectFailureRemovesTheNewContainer(t *testing.T) {
 
 // 1b: a run whose start fails removes the container it created, within the start step.
 func TestDeployExplicitRunStartFailureRemovesTheNewContainer(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.startStatus = 500
 	s := explicitService()
@@ -1390,6 +1424,7 @@ func TestDeployExplicitRunStartFailureRemovesTheNewContainer(t *testing.T) {
 // 1c: the parked name derives from ContainerName and never stacks: an old container already
 // parked by this deployment is not renamed again; one parked by another is renamed from the base.
 func TestDeployRenameDoesNotStackSuffixes(t *testing.T) {
+	t.Parallel()
 	for name, want := range map[string]string{
 		"/shop-web-1.kyyard-prev-3f2b1c9e": "",
 		"/shop-web-1.kyyard-prev-0badbeef": "name=shop-web-1.kyyard-prev-3f2b1c9e",
@@ -1410,6 +1445,7 @@ func TestDeployRenameDoesNotStackSuffixes(t *testing.T) {
 
 // 2: the restore runs even when the run's context is cancelled during start.
 func TestDeployExplicitRollbackSurvivesCancellation(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1429,6 +1465,7 @@ func TestDeployExplicitRollbackSurvivesCancellation(t *testing.T) {
 
 // 3: a run's binds must each be acknowledged; otherwise create is denied with no daemon call.
 func TestDeployExplicitRunBindNeedsAcknowledgement(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
 	s.Mounts = append(s.Mounts, protocol.Mount{Kind: protocol.MountBind, Source: "/srv/data", Target: "/data"})
@@ -1464,6 +1501,7 @@ func TestDeployExplicitRunBindNeedsAcknowledgement(t *testing.T) {
 // 4: an explicit frame mounts an existing plain volume as it is and creates a missing one without
 // labels; a non-explicit frame still refuses another project's volume.
 func TestDeployExplicitVolumes(t *testing.T) {
+	t.Parallel()
 	foreign := map[string]any{"Name": "shop_data", "Driver": "local", "Labels": map[string]string{"com.docker.compose.project": "shop"}, "Options": nil}
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
@@ -1494,6 +1532,7 @@ func TestDeployExplicitVolumes(t *testing.T) {
 // An explicit frame mounts a volume another driver or device options may back with a host
 // path only where the old container already mounts it the same way.
 func TestDeployExplicitRefusesHostBackedVolumes(t *testing.T) {
+	t.Parallel()
 	device := map[string]any{"Name": "rootfs", "Driver": "local", "Options": map[string]string{"type": "none", "o": "bind", "device": "/"}}
 	driver := map[string]any{"Name": "rootfs", "Driver": "nfs", "Options": nil}
 	held := func(target string, rw bool) []any {
@@ -1540,6 +1579,7 @@ func TestDeployExplicitRefusesHostBackedVolumes(t *testing.T) {
 
 // 5: Init is sent only when true; false leaves the daemon default.
 func TestDeployExplicitInitOnlyWhenSet(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	s := explicitService()
 	s.Explicit.Init = false
@@ -1553,6 +1593,7 @@ func TestDeployExplicitInitOnlyWhenSet(t *testing.T) {
 // One bind rule with the server: an old bind covers a new one at the same source and target
 // unless the new one would write where the old one could only read.
 func TestDeployExplicitBindCoverage(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		oldRW, newRO bool
 		target       string
@@ -1578,6 +1619,7 @@ func TestDeployExplicitBindCoverage(t *testing.T) {
 // I5: an explicit recreate whose create fails after the rename gives the old container its name
 // back; one whose stop fails also removes the new container, so a retry finds the host as it was.
 func TestDeployExplicitCreateOrStopFailureRestores(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		set   func(*fakeDeployEngine)
 		steps string
@@ -1618,6 +1660,7 @@ func TestDeployExplicitCreateOrStopFailureRestores(t *testing.T) {
 // C2: a recreated container that stops running within the start watch is a failed start, and
 // the recreate rolls back; one whose healthcheck is still starting when the watch ends stands.
 func TestDeployExplicitStartWatch(t *testing.T) {
+	t.Parallel()
 	const (
 		running  = `{"Status":"running","Running":true}`
 		starting = `{"Status":"running","Running":true,"Health":{"Status":"starting"}}`
@@ -1669,6 +1712,7 @@ func TestDeployExplicitStartWatch(t *testing.T) {
 // The watch fails a container its restart policy restarted, runs only when the old container was
 // running, and never sleeps past its window.
 func TestDeployExplicitWatchRules(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.newRestarts = 1
 	if got := explicitSteps(f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {})); !strings.HasSuffix(got, "start=failed:start_failed_rolled_back,rollback=succeeded,remove=skipped") {
@@ -1692,6 +1736,7 @@ func TestDeployExplicitWatchRules(t *testing.T) {
 // The explicit precondition refuses what the configuration read would have named, so a caller
 // that leaves spec.unsupported empty cannot drop a setting the frame does not carry.
 func TestDeployExplicitRefusesUncarriedSettings(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		set    map[string]any
 		cgroup string
@@ -1724,6 +1769,7 @@ func TestDeployExplicitRefusesUncarriedSettings(t *testing.T) {
 // A docker update during the pull window changes a setting the typed read does not decode; the
 // explicit recheck compares every key.
 func TestDeployExplicitRecheckComparesEveryKey(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.drift = func(id string, read int, body map[string]any) {
 		if read > 1 {
@@ -1739,6 +1785,7 @@ func TestDeployExplicitRecheckComparesEveryKey(t *testing.T) {
 // A run's container that started stays when only its identity read fails: the start succeeded,
 // and removing it would discard a running workload. A recreate still rolls back.
 func TestDeployExplicitRunKeepsAStartedContainer(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
 	for name, c := range map[string]struct {
@@ -1767,6 +1814,7 @@ func TestDeployExplicitRunKeepsAStartedContainer(t *testing.T) {
 
 // An undo that cannot give the old container its name back says so in a rollback step.
 func TestDeployExplicitUndoFailureIsReported(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		set   func(*fakeDeployEngine)
 		steps string
@@ -1797,6 +1845,7 @@ func TestDeployExplicitUndoFailureIsReported(t *testing.T) {
 
 // A paused old container comes back paused after a rollback; a pause that fails is reported.
 func TestDeployExplicitRollbackRestoresPaused(t *testing.T) {
+	t.Parallel()
 	for _, pauseStatus := range []int{204, 500} {
 		f := newFakeDeployEngine(t)
 		f.oldContainer["State"] = map[string]any{"Status": "paused", "Running": true, "Paused": true}
@@ -1826,6 +1875,7 @@ func TestDeployExplicitRollbackRestoresPaused(t *testing.T) {
 // A list longer than the frame can carry would be cut by the configuration read, so the explicit
 // precondition refuses it rather than recreating without the tail.
 func TestDeployExplicitRefusesTruncatedLists(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("a", protocol.MaxListEntryBytes+1)
 	for name, edit := range map[string]func(map[string]any){
 		"cap_add": func(c map[string]any) {
@@ -1883,6 +1933,7 @@ const (
 // read shows it was never started (created); a started one, even exited, is left, and one that
 // cannot be read is reported.
 func TestDeployExplicitRunStartUnanswered(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
 	for name, c := range map[string]struct {
@@ -1920,6 +1971,7 @@ func TestDeployExplicitRunStartUnanswered(t *testing.T) {
 
 // A run's container that cannot be removed after a failed create or start is reported.
 func TestDeployExplicitRunDiscardFailureIsReported(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
 	for name, c := range map[string]struct {
@@ -1944,6 +1996,7 @@ func TestDeployExplicitRunDiscardFailureIsReported(t *testing.T) {
 // (and paused again), one still running when the wait ends is left, and a read, wait or restart
 // that fails is rollback_failed. One found stopped at the recheck is not read.
 func TestDeployExplicitStopUnanswered(t *testing.T) {
+	t.Parallel()
 	const undone = "POST /containers/" + oldID + "/stop,DELETE /containers/" + newID + ",POST /containers/" + oldID + "/rename,"
 	for name, c := range map[string]struct {
 		cancelled, stops, paused bool
@@ -2027,6 +2080,7 @@ func TestDeployExplicitStopUnanswered(t *testing.T) {
 // A bound that ends before the wait's headers arrive means still running, not a failed wait: no
 // step, no start.
 func TestDeployExplicitStopWaitHeadersLate(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.stopDelay, f.waitHeaderDelay = holdCall, 200*time.Millisecond
 	f.oldContainer["State"] = map[string]any{"Status": "running", "Running": true, "Paused": false}
@@ -2043,6 +2097,7 @@ func TestDeployExplicitStopWaitHeadersLate(t *testing.T) {
 
 // The wait is stopWait at most and always leaves the restart its reserve.
 func TestWaitBound(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ stopWait, remaining, reserve, want time.Duration }{
 		"stopWait-limited":   {30 * time.Second, 70 * time.Second, 30 * time.Second, 30 * time.Second},
 		"reserve-limited":    {30 * time.Second, 50 * time.Second, 30 * time.Second, 20 * time.Second},
@@ -2058,6 +2113,7 @@ func TestWaitBound(t *testing.T) {
 // A recreate's rename that went unanswered may have parked the old container: it is read by ID
 // and given its name back when it carries the parked name; a read that fails is rollback_failed.
 func TestDeployExplicitRenameUnanswered(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		cancelled, renames     bool
 		readStatus, backStatus int
@@ -2111,6 +2167,7 @@ func (f *fakeDeployEngine) lastCall() (engineCall, bool) {
 // one that holds, or no time left to wait, leaves the container running with no step. That case
 // chains two contexts, the undo's and the revive's, so it may take two budgets.
 func TestDeployExplicitEachUndoWithinItsBudget(t *testing.T) {
+	t.Parallel()
 	const budget, reserve = 600 * time.Millisecond, 200 * time.Millisecond
 	const rolledBack = "DELETE /containers/" + newID + ",POST /containers/" + oldID + "/rename"
 	const revive, left = "stop=timed_out:runtime_timeout,start=skipped,remove=skipped", rolledBack + ",GET /containers/" + oldID + "/json"
@@ -2169,6 +2226,7 @@ func TestDeployExplicitEachUndoWithinItsBudget(t *testing.T) {
 // deadline guard never sent is not looked up, nor is a recreate's unanswered create: its rename
 // back reports a container holding the name.
 func TestDeployExplicitRunCreateUnanswered(t *testing.T) {
+	t.Parallel()
 	s := explicitService()
 	s.Replaces, s.ContainerName = protocol.InspectionTarget{}, "adhoc"
 	const read, removed = "GET /containers/adhoc/json", "GET /containers/adhoc/json,DELETE /containers/" + newID
@@ -2232,6 +2290,7 @@ func TestDeployExplicitRunCreateUnanswered(t *testing.T) {
 }
 
 func TestDeployExplicitKeepsPinnedUpdateTagDuringRename(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	reference := "ghcr.io/org/app:1.2@" + pullDigest
 	f.oldContainer["Config"].(map[string]any)["Image"] = reference
@@ -2254,6 +2313,7 @@ func TestDeployExplicitKeepsPinnedUpdateTagDuringRename(t *testing.T) {
 // unforced, and tries once more, but only that container: one another run labelled, one that
 // started, or any holder while the old container is not parked for this name, is left.
 func TestDeployReclaimsTheNameFromADeadRun(t *testing.T) {
+	t.Parallel()
 	const dead = `{"kyyard.deployment":"0badbeef-0000-4000-8000-000000000000"}`
 	reclaimed := "POST /containers/create,GET /containers/shop-web-1/json,DELETE /containers/" + staleID + ",POST /containers/create,"
 	for name, c := range map[string]struct {
@@ -2293,6 +2353,7 @@ func TestDeployReclaimsTheNameFromADeadRun(t *testing.T) {
 // A rollback whose rename back fails still starts the old container: it serves under its parked
 // name, and the rollback reports that it failed. So does the undo after an unanswered stop.
 func TestDeployRollbackRevivesWhenTheNameIsNotGivenBack(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.startStatus, f.renameBackStatus = 500, 500
 	got := explicitSteps(f.client().Deploy(context.Background(), explicitRequest(explicitService()), func() {}))
@@ -2326,6 +2387,7 @@ func TestDeployRollbackRevivesWhenTheNameIsNotGivenBack(t *testing.T) {
 // A recreate stops the old container with the grace it asked for, as Stop does, cut to what the
 // deadline leaves but never below Docker's default.
 func TestDeployStopsWithTheContainersOwnGrace(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.newStates = []string{healthy}
 	f.oldContainer["Config"].(map[string]any)["StopTimeout"] = 30
@@ -2350,6 +2412,7 @@ func TestDeployStopsWithTheContainersOwnGrace(t *testing.T) {
 // that much longer for the daemon to finish stopping it, then starts it again: a wait cut at the
 // default budget would leave the daemon to stop it after the rollback gave up.
 func TestDeployUnansweredStopWaitsOutTheContainersGrace(t *testing.T) {
+	t.Parallel()
 	const budget, reserve = 600 * time.Millisecond, 200 * time.Millisecond
 	f := newFakeDeployEngine(t)
 	f.oldContainer["State"] = map[string]any{"Status": "running", "Running": true, "Paused": false}

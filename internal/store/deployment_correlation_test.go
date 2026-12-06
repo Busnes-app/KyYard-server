@@ -31,6 +31,7 @@ func deploymentRow(t *testing.T, st *SQLStore, id string) (state, result string)
 // The plan's request ID is the deployment's correlation ID: stored on the row, sent in the frame,
 // and on the plan's, the apply's and the settle's audit rows, never the apply request's own.
 func TestDeploymentCorrelationFollowsThePlan(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, _, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -67,6 +68,7 @@ func TestDeploymentCorrelationFollowsThePlan(t *testing.T) {
 
 // Abandoning, refusing and failing a deployment audit under its plan's correlation ID too.
 func TestSystemTransitionsCarryThePlanCorrelation(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -97,6 +99,7 @@ func TestSystemTransitionsCarryThePlanCorrelation(t *testing.T) {
 
 // Without a request ID the plan mints one, and its audit row carries the same.
 func TestPlanMintsACorrelationIDWhenNoneIsGiven(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	a.CorrelationID = ""
 	d, err := st.Tenancy().PlanDeployment(context.Background(), a, app.ID, planRequest(m), nil, imageCheckKey, false)
@@ -113,6 +116,7 @@ func TestPlanMintsACorrelationIDWhenNoneIsGiven(t *testing.T) {
 
 // A removal is its own plan: the frame, the row and the settle's audit row share its request ID.
 func TestRemovalCarriesTheCorrelationID(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -132,6 +136,7 @@ func TestRemovalCarriesTheCorrelationID(t *testing.T) {
 // A result carrying another request ID never settles the row: here the ID of the plan this one
 // replaced (Review Focus 2).
 func TestSettleRefusesAForeignRequestID(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, _, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -166,6 +171,7 @@ func TestSettleRefusesAForeignRequestID(t *testing.T) {
 // An older binary's result has no request ID and no codes: each missing code reads as legacy and
 // its sentence is dropped, so the in-flight deployment still settles (Review Focus 5).
 func TestSettleReadsALegacyResult(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -194,6 +200,7 @@ func TestSettleReadsALegacyResult(t *testing.T) {
 // A current agent (the result carries a request ID) must code a failing step: a denied step
 // without one is unreadable and nothing is stored (Review Focus 5).
 func TestSettleRefusesACodelessStepFromACurrentAgent(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -213,6 +220,7 @@ func TestSettleRefusesACodelessStepFromACurrentAgent(t *testing.T) {
 
 // A code whose parameter has the wrong shape is refused before anything is stored (Review Focus 1).
 func TestSettleRefusesAMalformedCodeParameter(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -238,6 +246,7 @@ func TestSettleRefusesAMalformedCodeParameter(t *testing.T) {
 
 // A result stored before codes reads back with legacy codes and no sentence.
 func TestReadDeploymentNormalisesAStoredLegacyResult(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

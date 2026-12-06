@@ -159,6 +159,7 @@ func owned(service string) metav1.ObjectMeta {
 // once the rollout is done. started is called once, after every precondition and before the
 // first write.
 func TestDeployCreatesThenUpdatesOwnedObjects(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	var startedAt []int
 	res := c.Deploy(context.Background(), deployRequest(time.Minute), func() { startedAt = append(startedAt, len(writes(cs))) })
@@ -213,6 +214,7 @@ func TestDeployCreatesThenUpdatesOwnedObjects(t *testing.T) {
 // An object under a planned name that is not this instance's stops the run before any write,
 // naming its kind and name; so does a grant the agent does not hold.
 func TestDeployRefusesBeforeWriting(t *testing.T) {
+	t.Parallel()
 	foreign := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "shop-api", Labels: map[string]string{"app": "api"}}}
 	other := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: webSecret, Labels: map[string]string{render.LabelInstance: "99999999-7777-4888-9999-aaaaaaaaaaaa"}}}
 	for name, tc := range map[string]struct {
@@ -246,6 +248,7 @@ func TestDeployRefusesBeforeWriting(t *testing.T) {
 
 // One conflict is re-read and retried; a second is a failed create naming the object.
 func TestDeployRetriesOneConflict(t *testing.T) {
+	t.Parallel()
 	for _, conflicts := range []int{1, 2} {
 		existing := &corev1.ConfigMap{ObjectMeta: owned("web")}
 		existing.Name = webEnv
@@ -274,6 +277,7 @@ func TestDeployRetriesOneConflict(t *testing.T) {
 // A rollout that does not finish by the deadline times out with the reasons the cluster gives,
 // in the closed shape only; the objects stay applied and the identity is still reported.
 func TestDeployRolloutTimeout(t *testing.T) {
+	t.Parallel()
 	pod := &corev1.Pod{ObjectMeta: owned("web"), Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{{Name: "web", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: "secret-canary"}}}}}}
 	pod.Name = "shop-web-abc"
 	c, cs := deployCluster(t, false, false, pod)
@@ -301,6 +305,7 @@ func TestDeployRolloutTimeout(t *testing.T) {
 
 // A Docker frame, or a cluster frame that fails validation, is refused with nothing read.
 func TestDeployRefusesAnInvalidFrame(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	docker := deployRequest(time.Minute)
 	docker.Kubernetes = nil
@@ -315,6 +320,7 @@ func TestDeployRefusesAnInvalidFrame(t *testing.T) {
 // (label-only "old" included); a Secret without the label stays, whatever its name. A service
 // with nothing left is skipped.
 func TestRemoveDeletesOnlyTheInstancesObjects(t *testing.T) {
+	t.Parallel()
 	obj := func(name, service string) metav1.ObjectMeta {
 		m := owned(service)
 		m.Name = name
@@ -370,6 +376,7 @@ func TestRemoveDeletesOnlyTheInstancesObjects(t *testing.T) {
 
 // A removal whose objects are already gone succeeds without writing anything.
 func TestRemoveOfNothingSkips(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	now := time.Now()
 	req := protocol.RemovalRequest{Deployment: "3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b", RequestID: "0123456789abcdef0123456789abcdef", Endpoint: "ep_1", Project: "shop", IssuedAt: now, Deadline: now.Add(time.Minute),
@@ -386,6 +393,7 @@ func TestRemoveOfNothingSkips(t *testing.T) {
 // depends on which of the two is in the plan, and a removal naming only one of them must not
 // miss its hashed Secret.
 func TestRemoveFindsSecretByDeploymentNameAcrossCollisions(t *testing.T) {
+	t.Parallel()
 	names := protocol.KubernetesNames("shop", []string{"we-b", "we_b"})
 	name := names["we-b"]
 	if name == "shop-we-b" {
@@ -412,6 +420,7 @@ func TestRemoveFindsSecretByDeploymentNameAcrossCollisions(t *testing.T) {
 // found: the delete carries that object's UID as a precondition, and a resulting conflict is
 // treated as the object already being gone from this run's perspective rather than a failure.
 func TestRemoveGuardsDeletesByTheUIDItRead(t *testing.T) {
+	t.Parallel()
 	d := owned("web")
 	d.Name = "shop-web"
 	d.UID = "11111111-1111-4111-8111-111111111111"
@@ -437,6 +446,7 @@ func TestRemoveGuardsDeletesByTheUIDItRead(t *testing.T) {
 // successful apply deletes what earlier revisions left, the refused one's included, once its
 // rollout is done, each at the UID it read; a paired Secret that is not this instance's stays.
 func TestDeployKeepsTheRunningConfigUntilTheRollout(t *testing.T) {
+	t.Parallel()
 	obj := func(name string, labels map[string]string) metav1.ObjectMeta {
 		return metav1.ObjectMeta{Namespace: "shop", Name: name, Labels: labels, UID: types.UID(name)}
 	}
@@ -505,6 +515,7 @@ func TestDeployKeepsTheRunningConfigUntilTheRollout(t *testing.T) {
 // A rollout that fails puts the pod template the precondition read back onto the Deployment, so
 // it does not stay on the failed rollout.
 func TestDeployRestoresThePreviousTemplateAfterAFailedRollout(t *testing.T) {
+	t.Parallel()
 	prev := &appsv1.Deployment{ObjectMeta: owned("web"), Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{render.AnnotationDeployment: "previous"}},
 		Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "web", Image: "ghcr.io/org/web@" + testDigest}}},
@@ -524,6 +535,7 @@ func TestDeployRestoresThePreviousTemplateAfterAFailedRollout(t *testing.T) {
 // A failed rollout leaves the previous revision's pods serving, so a Service the run updated gets
 // its previous ports back: the new target port would route to one those pods do not listen on.
 func TestDeployRestoresTheServicePortsAfterAFailedRollout(t *testing.T) {
+	t.Parallel()
 	prev := &appsv1.Deployment{ObjectMeta: owned("web"), Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "web", Image: "ghcr.io/org/web@" + testDigest}}},
 	}}}
@@ -545,6 +557,7 @@ func TestDeployRestoresTheServicePortsAfterAFailedRollout(t *testing.T) {
 // A Deployment write the API server refuses (422 Invalid) or may have applied (a 500) decides
 // whether the Service the run updated first gets its previous ports back.
 func TestDeployRestoresTheServicePortsAfterARefusedDeploymentWrite(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		err      error
 		restored bool
@@ -584,6 +597,7 @@ func TestDeployRestoresTheServicePortsAfterARefusedDeploymentWrite(t *testing.T)
 // A rollout that may still finish (the agent stopping mid-rollout) leaves the Deployment on the new
 // template, so the Service keeps the new ports its pods will listen on.
 func TestDeployKeepsTheNewServicePortsWhenTheRolloutMayFinish(t *testing.T) {
+	t.Parallel()
 	prev := &appsv1.Deployment{ObjectMeta: owned("web"), Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "web", Image: "ghcr.io/org/web@" + testDigest}}},
 	}}}
@@ -604,6 +618,7 @@ func TestDeployKeepsTheNewServicePortsWhenTheRolloutMayFinish(t *testing.T) {
 // A Service the new revision no longer publishes is deleted only once its rollout succeeded: until
 // then the previous revision's pods serve on it.
 func TestDeployDropsAnUnpublishedServiceOnlyAfterTheRollout(t *testing.T) {
+	t.Parallel()
 	for _, rollouts := range []bool{false, true} {
 		svc := &corev1.Service{ObjectMeta: owned("web"), Spec: corev1.ServiceSpec{Ports: []corev1.ServicePort{{Name: "tcp-8080", Port: 8080, TargetPort: intstr.FromInt32(80), Protocol: corev1.ProtocolTCP}}}}
 		svc.Name, svc.UID = "shop-web", "svc-uid"
@@ -620,6 +635,7 @@ func TestDeployDropsAnUnpublishedServiceOnlyAfterTheRollout(t *testing.T) {
 
 // The inventory carries KyYard's labels on the Deployments it applied, and nothing for others.
 func TestSnapshotReadsKyYardLabels(t *testing.T) {
+	t.Parallel()
 	ours := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "shop-web", Labels: map[string]string{render.LabelApplication: testApp, render.LabelInstance: testInstance}}}
 	theirs := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "other"}}
 	c, _ := cluster(t, ours, theirs)
@@ -636,6 +652,7 @@ func TestSnapshotReadsKyYardLabels(t *testing.T) {
 // Dropping a service's last published port deletes the Service an earlier apply left, guarded by
 // the UID it read; an unowned Service under the planned name is left alone.
 func TestDeployDropsAStaleServiceWhenPortsAreRemoved(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	if res := c.Deploy(context.Background(), deployRequest(time.Minute), func() {}); res.Outcome != protocol.OutcomeSucceeded {
 		t.Fatalf("first deploy: %+v", res)
@@ -678,6 +695,7 @@ func TestDeployDropsAStaleServiceWhenPortsAreRemoved(t *testing.T) {
 // Only a namespace that enforces Pod Security baseline or restricted is deployed into: a missing
 // or privileged level stops the first precondition before any write, naming the level.
 func TestDeployRequiresPodSecurityBaseline(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		labels map[string]string
 		detail string
@@ -721,6 +739,7 @@ func TestDeployRequiresPodSecurityBaseline(t *testing.T) {
 // A write the agent's grant allows but the cluster refuses (a quota, an admission policy) is
 // admission_denied naming the object, not forbidden: re-applying the manifest would not help.
 func TestDeployAdmissionDenied(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	cs.PrependReactor("create", "configmaps", func(k8stesting.Action) (bool, runtime.Object, error) {
 		return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "configmaps"}, webEnv, errors.New("exceeded quota: secret-canary"))
@@ -739,6 +758,7 @@ func TestDeployAdmissionDenied(t *testing.T) {
 // the reason: a pod admission refused (ReplicaFailure FailedCreate), or a progress deadline the
 // Deployment itself gave up on.
 func TestDeployRolloutFailsFast(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		conditions []appsv1.DeploymentCondition
 		detail     string
@@ -775,6 +795,7 @@ func TestDeployRolloutFailsFast(t *testing.T) {
 // A ReplicaFailure the controller copied from the previous ReplicaSet, seen on the first poll
 // only, does not fail a re-apply: the condition must hold on two consecutive polls.
 func TestDeployIgnoresAStaleFailureOnOnePoll(t *testing.T) {
+	t.Parallel()
 	c, cs := deployClusterWith(t, func(d *appsv1.Deployment) {
 		d.Status = appsv1.DeploymentStatus{ObservedGeneration: d.Generation, Replicas: 1, UpdatedReplicas: 1, ReadyReplicas: 1, AvailableReplicas: 1}
 	}, false)
@@ -806,6 +827,7 @@ func TestDeployIgnoresAStaleFailureOnOnePoll(t *testing.T) {
 // A pod that is Ready but not yet Available (inside minReadySeconds) does not end the wait: a
 // process that exits seconds after it starts must not read as a successful rollout.
 func TestDeployReadyIsNotAvailable(t *testing.T) {
+	t.Parallel()
 	c, _ := deployClusterWith(t, func(d *appsv1.Deployment) {
 		d.Status = appsv1.DeploymentStatus{ObservedGeneration: d.Generation, Replicas: 1, UpdatedReplicas: 1, ReadyReplicas: 1, AvailableReplicas: 0}
 	}, false)
@@ -818,6 +840,7 @@ func TestDeployReadyIsNotAvailable(t *testing.T) {
 // A service whose Deployment was never created (a failed revision wrote its ConfigMap and
 // Secret, then stopped) is still removed whole: its Secret is found by its ConfigMap's name.
 func TestRemoveFindsSecretByConfigMapName(t *testing.T) {
+	t.Parallel()
 	cm, secret := owned("cache"), owned("cache")
 	cm.Name, secret.Name = "shop-cache-env", "shop-cache-secret"
 	c, cs := deployCluster(t, true, false, &corev1.ConfigMap{ObjectMeta: cm}, &corev1.Secret{ObjectMeta: secret})
@@ -854,6 +877,7 @@ func failDeploymentGets(cs *fake.Clientset, n int) {
 // One failed read during the rollout wait does not end it: the wait polls on and the rollout
 // still succeeds.
 func TestDeployRolloutSurvivesATransientRead(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	failDeploymentGets(cs, 1)
 	if res := c.Deploy(context.Background(), deployRequest(time.Minute), func() {}); res.Outcome != protocol.OutcomeSucceeded {
@@ -864,6 +888,7 @@ func TestDeployRolloutSurvivesATransientRead(t *testing.T) {
 // Reads that keep failing run the wait to the deadline, which names the reasons from the last
 // read that succeeded.
 func TestDeployRolloutTimeoutKeepsTheLastGoodRead(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, false, false)
 	reads := 0
 	cs.PrependReactor("get", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
@@ -888,6 +913,7 @@ func TestDeployRolloutTimeoutKeepsTheLastGoodRead(t *testing.T) {
 // The agent stopping mid-rollout ends the wait as cancelled: the API server may already have
 // acted, so the outcome is unknown, not failed.
 func TestDeployParentCancelledDuringRollout(t *testing.T) {
+	t.Parallel()
 	c, _ := deployCluster(t, false, false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -904,6 +930,7 @@ func TestDeployParentCancelledDuringRollout(t *testing.T) {
 // Re-sending the same frame updates every owned object in place to the same content: no create,
 // no delete, the same Secret and ConfigMap data.
 func TestDeployReapplyIsIdempotent(t *testing.T) {
+	t.Parallel()
 	c, cs := deployCluster(t, true, false)
 	if res := c.Deploy(context.Background(), deployRequest(time.Minute), func() {}); res.Outcome != protocol.OutcomeSucceeded {
 		t.Fatalf("first apply %+v", res)
@@ -925,6 +952,7 @@ func TestDeployReapplyIsIdempotent(t *testing.T) {
 
 // An owned object deleted between the precondition read and its update is created instead.
 func TestDeployUpdateOfAVanishedObjectCreates(t *testing.T) {
+	t.Parallel()
 	existing := &corev1.ConfigMap{ObjectMeta: owned("web")}
 	existing.Name = webEnv
 	c, cs := deployCluster(t, true, false, existing)
@@ -946,6 +974,7 @@ func TestDeployUpdateOfAVanishedObjectCreates(t *testing.T) {
 // Losing a race on a write re-reads the object: one another tool now holds under the name is
 // name_taken (never overwritten), and one this instance holds is written again.
 func TestDeployRaceRereadsTheObject(t *testing.T) {
+	t.Parallel()
 	foreign := func() *corev1.ConfigMap {
 		return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: webEnv, Labels: map[string]string{"app": "other"}}}
 	}
@@ -1011,6 +1040,7 @@ func TestDeployRaceRereadsTheObject(t *testing.T) {
 // re-applying the manifest fixes it. A 403 on a write the Role grants is the cluster refusing
 // the object, admission_denied, which a manifest does not fix.
 func TestDeployWriteRefusalNamesItsCause(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		granted      bool
 		outcome      string
@@ -1055,6 +1085,7 @@ func TestDeployWriteRefusalNamesItsCause(t *testing.T) {
 // way as any other write: not granted is forbidden, the Role granting create but the cluster
 // refusing the object is admission_denied naming it.
 func TestDeployClaimCreateRefusal(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		granted      bool
 		code, detail string
@@ -1091,6 +1122,7 @@ func TestDeployClaimCreateRefusal(t *testing.T) {
 // A read the API server answers with something waiting will not change (the grant removed: 403;
 // the Deployment deleted by someone else: 404) ends the wait at once with that code.
 func TestDeployRolloutEndsOnAnAnswer(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		err          error
 		outcome      string
@@ -1131,6 +1163,7 @@ func TestDeployRolloutEndsOnAnAnswer(t *testing.T) {
 // A SelfSubjectAccessReview that itself fails during a write refusal is a failed call, not an
 // admission decision: the outcome comes from the existing failure mapping, never admission_denied.
 func TestDeployWriteRefusalReviewFailureIsNotAdmissionDenied(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		reviewErr    error
 		outcome      string
@@ -1167,6 +1200,7 @@ func TestDeployWriteRefusalReviewFailureIsNotAdmissionDenied(t *testing.T) {
 // object, is name_taken: the free re-read after the vanish must not spend the one conflict
 // retry the following race needs to tell a foreign object apart from a retryable one.
 func TestDeployVanishThenRaceIsNameTaken(t *testing.T) {
+	t.Parallel()
 	existing := &corev1.ConfigMap{ObjectMeta: owned("web")}
 	existing.Name = webEnv
 	foreign := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: webEnv, Labels: map[string]string{"app": "other"}}}

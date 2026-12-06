@@ -6,6 +6,7 @@ import (
 )
 
 func TestSplitImageReference(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ in, name, tag string }{
 		{"nginx", "nginx", ""},
 		{"nginx:1.2.3", "nginx", "1.2.3"},
@@ -21,6 +22,7 @@ func TestSplitImageReference(t *testing.T) {
 }
 
 func TestValidImageReference(t *testing.T) {
+	t.Parallel()
 	for _, good := range []string{
 		"nginx",
 		"nginx:1.2.3",
@@ -46,6 +48,7 @@ func TestValidImageReference(t *testing.T) {
 }
 
 func TestValidContainerHexID(t *testing.T) {
+	t.Parallel()
 	if !ValidContainerHexID(strings.Repeat("a", 64)) || ValidContainerHexID("web") || ValidContainerHexID(strings.Repeat("A", 64)) || ValidContainerHexID(strings.Repeat("a", 65)) {
 		t.Fatal("only a lowercase 64-hex ID is valid")
 	}

@@ -19,6 +19,7 @@ func claimDeployment(now time.Time) DeploymentRequest {
 // Mi, Gi or Ti up to 16Ti, ReadWriteOnce, in a named or the default StorageClass; a Docker frame
 // carries no claim mount and a removal no claim.
 func TestKubernetesClaimsValidation(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if err := claimDeployment(now).ValidateFor(RuntimeKubernetes, now); err != nil {
 		t.Fatal(err)
@@ -103,6 +104,7 @@ func manyClaims(n int) []KubernetesClaim {
 }
 
 func TestStorageSizeBytes(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]int64{"1Mi": 1 << 20, "512Mi": 512 << 20, "10Gi": 10 << 30, "16Ti": 16 << 40, "16384Gi": 16 << 40} {
 		if got, ok := StorageSizeBytes(in); !ok || got != want {
 			t.Errorf("%s: %d %v", in, got, ok)
@@ -118,6 +120,7 @@ func TestStorageSizeBytes(t *testing.T) {
 // claim_immutable names the claim; a removal's kept claim is a skipped volume step with detail
 // retained and nothing else carries that detail.
 func TestClaimStepCodes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		step DeploymentStep
 		ok   bool
@@ -146,6 +149,7 @@ func TestClaimStepCodes(t *testing.T) {
 // Storage classes decode bounded, are cleaned, never nil, and are cut first among nothing: a
 // long list is named storage_classes.
 func TestStorageClassesInventory(t *testing.T) {
+	t.Parallel()
 	classes := make([]string, 0, MaxStorageClasses+5)
 	for i := range MaxStorageClasses + 5 {
 		classes = append(classes, `{"name":"c`+strings.Repeat("x", i%3)+`","default":`+map[bool]string{true: "true", false: "false"}[i == 0]+`}`)
@@ -172,6 +176,7 @@ func TestStorageClassesInventory(t *testing.T) {
 // Clamp keeps storage_classes in Truncated: the store reads it as "the list cannot prove a class
 // absent", on the agent's snapshot and again on the server's copy.
 func TestClampKeepsTheStorageClassCut(t *testing.T) {
+	t.Parallel()
 	s := Snapshot{Truncated: []string{"storage_classes"}, Kubernetes: &KubernetesInventory{}}
 	Clamp(&s)
 	if !slices.Equal(s.Truncated, []string{"storage_classes"}) {

@@ -46,7 +46,10 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	ts := st.Tenancy()
 	flaky := &flakySettle{TenancyStore: ts}
 	s := NewServer(cfg, flakyStore{Store: st, tenancy: flaky})
-	defer s.stopping.Store(true)
+	defer func() {
+		s.BeginShutdown()
+		s.WaitDetached()
+	}()
 	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
 	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
 	_ = st.Users().CreateUser(ctx, &store.User{ID: "admin", Username: "admin", Role: "user", SSOProvider: "local", Status: "active"})
@@ -285,7 +288,10 @@ func TestDuplicateConnectionEventIsRecordedOnce(t *testing.T) {
 	ts := st.Tenancy()
 	flaky := &flakySettle{TenancyStore: ts}
 	s := NewServer(cfg, flakyStore{Store: st, tenancy: flaky})
-	defer s.stopping.Store(true)
+	defer func() {
+		s.BeginShutdown()
+		s.WaitDetached()
+	}()
 	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
 	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
 	_ = st.Users().CreateUser(ctx, &store.User{ID: "admin", Username: "admin", Role: "user", SSOProvider: "local", Status: "active"})
@@ -386,7 +392,10 @@ func TestEvictedSocketCommandsSettleAfterAStoreRefusal(t *testing.T) {
 	ts := st.Tenancy()
 	flaky := &flakySettle{TenancyStore: ts}
 	s := NewServer(cfg, flakyStore{Store: st, tenancy: flaky})
-	defer s.stopping.Store(true)
+	defer func() {
+		s.BeginShutdown()
+		s.WaitDetached()
+	}()
 	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
 	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
 	_ = st.Users().CreateUser(ctx, &store.User{ID: "admin", Username: "admin", Role: "user", SSOProvider: "local", Status: "active"})

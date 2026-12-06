@@ -10,6 +10,7 @@ import (
 )
 
 func TestUpdateMFAComparesAndAudits(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	u := &store.User{ID: "mfa", Username: "mfa", PasswordHash: "hash", Role: "user", Status: "active", SSOProvider: "local"}
@@ -54,6 +55,7 @@ func TestUpdateMFAComparesAndAudits(t *testing.T) {
 }
 
 func TestUpdateMFARefusesFederatedAndFlaggedAccounts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	for _, u := range []*store.User{
@@ -71,6 +73,7 @@ func TestUpdateMFARefusesFederatedAndFlaggedAccounts(t *testing.T) {
 }
 
 func TestChangePasswordRevokesAndRefusesFlagged(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	u := &store.User{ID: "self", Username: "self", PasswordHash: "old", Role: "user", Status: "active", SSOProvider: "local"}

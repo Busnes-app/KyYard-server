@@ -15,6 +15,7 @@ import (
 // PostgreSQL's lock graph, and page before and after release. A timer is only a
 // failure deadline; it never establishes the overlap or the expected ordering.
 func TestAuditCommitOrder(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"generic", "tenant", "password_change", "password_reset", "service_summary", "agent_connect"} {
 		t.Run(kind, func(t *testing.T) { testAuditCommitOrder(t, kind) })
 	}

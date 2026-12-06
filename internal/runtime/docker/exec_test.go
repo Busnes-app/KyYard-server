@@ -77,6 +77,7 @@ func execFixture(t *testing.T, running bool, stall ...bool) (*Client, <-chan str
 	return NewHTTP(srv.Client(), srv.URL), resizes, starts
 }
 func TestExecPTYInputResizeAndStatus(t *testing.T) {
+	t.Parallel()
 	c, resizes, starts := execFixture(t, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -117,6 +118,7 @@ func TestExecPTYInputResizeAndStatus(t *testing.T) {
 	}
 }
 func TestExecRejectsBeforeStart(t *testing.T) {
+	t.Parallel()
 	c, _, starts := execFixture(t, false)
 	if _, err := c.OpenExec(context.Background(), execFixtureSpec); err == nil {
 		t.Fatal("executed in stopped container")
@@ -131,6 +133,7 @@ func TestExecRejectsBeforeStart(t *testing.T) {
 	}
 }
 func TestExecCancellationAndIdleUnblockReads(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"cancel", "idle", "absolute", "close"} {
 		t.Run(kind, func(t *testing.T) {
 			c, _, _ := execFixture(t, true)
@@ -182,6 +185,7 @@ func TestExecCancellationAndIdleUnblockReads(t *testing.T) {
 	}
 }
 func TestExecStartFailureIsUnknownAndNeverRetried(t *testing.T) {
+	t.Parallel()
 	var starts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -203,6 +207,7 @@ func TestExecStartFailureIsUnknownAndNeverRetried(t *testing.T) {
 }
 
 func TestExecIdleUnblocksBackpressuredWrite(t *testing.T) {
+	t.Parallel()
 	c, _, _ := execFixture(t, true, true)
 	s, err := c.openExec(context.Background(), execFixtureSpec, 50*time.Millisecond, 2*time.Second)
 	if err != nil {
@@ -230,6 +235,7 @@ func TestExecIdleUnblocksBackpressuredWrite(t *testing.T) {
 	}
 }
 func TestExecRefusesChangedImageIdentity(t *testing.T) {
+	t.Parallel()
 	c, _, starts := execFixture(t, true)
 	spec := execFixtureSpec
 	spec.ImageID = "sha256:" + strings.Repeat("d", 64)
@@ -241,6 +247,7 @@ func TestExecRefusesChangedImageIdentity(t *testing.T) {
 	}
 }
 func TestExecInputRenewsIdleButNotAbsoluteLimit(t *testing.T) {
+	t.Parallel()
 	c, _, _ := execFixture(t, true)
 	s, err := c.openExec(context.Background(), execFixtureSpec, 200*time.Millisecond, 450*time.Millisecond)
 	if err != nil {
@@ -267,6 +274,7 @@ func TestExecInputRenewsIdleButNotAbsoluteLimit(t *testing.T) {
 }
 
 func TestExecInspectNeverInventsAnExitCode(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, extra, container string
 		wantError              bool

@@ -17,6 +17,7 @@ import (
 // functional checks here. Wall-clock capacity is evaluated by the command, outside the
 // contended race-test suite. This does not prove the day-long bounds.
 func TestSoakDriverHoldsItsBoundsInMiniature(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("soak driver runs for seconds")
 	}
@@ -60,6 +61,7 @@ func TestSoakDriverHoldsItsBoundsInMiniature(t *testing.T) {
 }
 
 func TestReadLatencyGate(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		ticks int
@@ -87,6 +89,7 @@ func TestReadLatencyGate(t *testing.T) {
 // A budget the schema alone exceeds puts the run under pressure at once; the harness must
 // report that rather than pass quietly, because a soak that cannot tell is worth nothing.
 func TestSoakReportsWhenTheBudgetCannotHold(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("soak driver runs for seconds")
 	}
@@ -122,6 +125,7 @@ func TestSoakReportsWhenTheBudgetCannotHold(t *testing.T) {
 // A timestamp the harness cannot read must be reported, not skipped: skipping deletes the
 // retention assertion and prints an age of zero, which reads exactly like a healthy run.
 func TestAgeOfReportsWhatItCannotRead(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
 	hour := now.Add(-time.Hour)
 	for _, tc := range []struct {
@@ -159,6 +163,7 @@ func TestAgeOfReportsWhatItCannotRead(t *testing.T) {
 // A summary far past its window must be reported. This guards the copy-paste that had the
 // summary check comparing the sample age, which made it unable to fire.
 func TestCheckCatchesASummaryPastItsWindow(t *testing.T) {
+	t.Parallel()
 	r := &report{Budget: 1 << 30, PressureSeen: map[store.Pressure]int{}}
 	now := time.Now().UTC()
 	r.OldestSample = within(r, "sample", now.Add(-time.Hour), now, store.SampleRetention, 2*time.Minute)
@@ -174,6 +179,7 @@ func TestCheckCatchesASummaryPastItsWindow(t *testing.T) {
 // Retention failing every tick leaves nothing for the checks that read summaries to read, so
 // silence there has to be a failure rather than an absence.
 func TestSoakReportsWhenRetentionCannotRun(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("soak driver runs for seconds")
 	}
@@ -222,6 +228,7 @@ func TestSoakReportsWhenRetentionCannotRun(t *testing.T) {
 // connection an odd error is an ordinary outcome, and calling it a leak would assert a
 // boundary crossing that never happened.
 func TestProbeClassification(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -245,6 +252,7 @@ func TestProbeClassification(t *testing.T) {
 // One line per condition, whatever its count: the verdict an operator reads after a day must
 // not sit under thousands of identical lines.
 func TestRepeatedFailuresAreSummarisedOnce(t *testing.T) {
+	t.Parallel()
 	r := &report{Budget: 1 << 30, PressureSeen: map[store.Pressure]int{}, Examples: map[string]string{}}
 	for i := 0; i < 500; i++ {
 		r.RollupErrors++

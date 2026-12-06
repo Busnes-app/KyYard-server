@@ -20,6 +20,7 @@ func workloadRequest() protocol.InspectionOpen {
 // A cluster agent takes a Deployment target and refuses a container one; a Docker agent the
 // reverse. An answer too large for the frame is sent unavailable, never oversized.
 func TestClusterInspectionTargetsAndFrameBound(t *testing.T) {
+	t.Parallel()
 	var pods []protocol.PodStatus
 	answer := func(ctx context.Context, target protocol.InspectionTarget) (*protocol.ContainerInspection, error) {
 		return &protocol.ContainerInspection{Target: target, ObservedAt: time.Now(), Workload: &protocol.WorkloadStatus{UID: testWorkloadUID, Generation: 1, ObservedGeneration: 1, Desired: 1, Updated: 1, Ready: 1, Available: 1, Conditions: []protocol.WorkloadCondition{}, Pods: pods}}, nil

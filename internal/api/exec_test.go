@@ -106,6 +106,7 @@ func (f terminalFixture) open(t *testing.T) (*websocket.Conn, protocol.ExecOpen)
 	return c, grant
 }
 func TestBrowserExecBinaryResizeAuditAndExit(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	c, g := f.open(t)
 	data := []byte{0, 255, 27, '[', '3', '1', 'm'}
@@ -153,6 +154,7 @@ func TestBrowserExecBinaryResizeAuditAndExit(t *testing.T) {
 	})
 }
 func TestBrowserExecRefusesOriginAndRoles(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	for _, origin := range []string{"", "null", "https://terminal.test", "http://terminal.test.evil", "http://terminal.test/", "http://terminal.test:80"} {
 		c, res, err := f.dial(f.admin, origin)
@@ -180,6 +182,7 @@ func TestBrowserExecRefusesOriginAndRoles(t *testing.T) {
 	}
 }
 func TestBrowserExecRefusesCSRFAndChangedTarget(t *testing.T) {
+	t.Parallel()
 	for _, test := range []string{"csrf", "name", "image", "user", "container"} {
 		t.Run(test, func(t *testing.T) {
 			f := newTerminalFixture(t)
@@ -217,6 +220,7 @@ func TestBrowserExecRefusesCSRFAndChangedTarget(t *testing.T) {
 	}
 }
 func TestBrowserExecRevocationAndDisconnect(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"session", "membership", "disable", "disconnect", "shutdown", "endpoint", "endpoint-store"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newTerminalFixture(t)
@@ -293,6 +297,7 @@ func (s *countingExecTenancy) StillAllowed(ctx context.Context, a store.TenantAc
 	return s.TenancyStore.StillAllowed(ctx, a, action, endpoint)
 }
 func TestBrowserExecAuthorizationCostBound(t *testing.T) {
+	t.Parallel()
 	var counter *countingExecTenancy
 	f := newTerminalFixtureWithStore(t, func(st store.Store) store.Store {
 		counter = &countingExecTenancy{TenancyStore: st.Tenancy()}
@@ -311,6 +316,7 @@ func TestBrowserExecAuthorizationCostBound(t *testing.T) {
 	}
 }
 func TestBrowserExecRefusesOriginAndRolesDenialBudget(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	user := loginAs(t, f.s, f.st, "limited", "user")
 	if err := f.st.Tenancy().SetMembership(f.ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_limited", Role: store.RoleReadOnly, Status: "active"}); err != nil {

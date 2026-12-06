@@ -35,6 +35,7 @@ func newConfigurationsFor(req protocol.ConfigurationOpen, opts *Options, out cha
 }
 
 func TestConfigurationAnswersOnlyValidGrants(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	opts := &Options{Configure: func(_ context.Context, target protocol.InspectionTarget) (*protocol.ContainerConfiguration, error) {
 		return minimalConfiguration(target), nil
@@ -85,6 +86,7 @@ func TestConfigurationAnswersOnlyValidGrants(t *testing.T) {
 }
 
 func TestConfigurationBusyUnavailableAndRedaction(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	release := make(chan struct{})
 	opts := &Options{Configure: func(ctx context.Context, target protocol.InspectionTarget) (*protocol.ContainerConfiguration, error) {
@@ -124,6 +126,7 @@ func TestConfigurationBusyUnavailableAndRedaction(t *testing.T) {
 }
 
 func TestConfigurationRejectsAnAnswerForAnotherTarget(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	opts := &Options{Configure: func(_ context.Context, target protocol.InspectionTarget) (*protocol.ContainerConfiguration, error) {
 		other := target
@@ -141,6 +144,7 @@ func TestConfigurationRejectsAnAnswerForAnotherTarget(t *testing.T) {
 }
 
 func TestConfigurationCapabilityIsDockerOnlyAndOptional(t *testing.T) {
+	t.Parallel()
 	configure := func(context.Context, protocol.InspectionTarget) (*protocol.ContainerConfiguration, error) {
 		return nil, nil
 	}
@@ -158,6 +162,7 @@ func TestConfigurationCapabilityIsDockerOnlyAndOptional(t *testing.T) {
 
 // Run routes configuration.open to the configuration handler and answers configuration.result.
 func TestConfigurationRoutedThroughTheSession(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	checked := make(chan error, 1)
@@ -226,6 +231,7 @@ func TestConfigurationRoutedThroughTheSession(t *testing.T) {
 
 // configuration.cancel stops the read, sends no answer and frees the slot.
 func TestConfigurationCancelStopsTheRead(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	started, cancelled := make(chan struct{}, 1), make(chan struct{}, 1)
 	var blocked atomic.Bool
@@ -276,6 +282,7 @@ func TestConfigurationCancelStopsTheRead(t *testing.T) {
 // An answer that passes Validate but does not fit the frame with its envelope is sent as
 // unavailable: the server closes the socket on an oversized frame.
 func TestConfigurationOversizeAnswerIsUnavailable(t *testing.T) {
+	t.Parallel()
 	out := make(chan outFrame, 8)
 	req := configurationRequest(15 * time.Second)
 	// Full argv entries, then the last one trimmed so the configuration is one byte under the cap.

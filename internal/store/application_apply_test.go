@@ -39,6 +39,7 @@ func applyFixture(t *testing.T) (*SQLStore, TenantAccess, *Application, string, 
 }
 
 func TestApplyDeploymentBuildsTheRequestAndMovesToApplying(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -80,6 +81,7 @@ func TestApplyDeploymentBuildsTheRequestAndMovesToApplying(t *testing.T) {
 }
 
 func TestApplyDeploymentPreconditions(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for name, tc := range map[string]struct {
 		mutate func(t *testing.T, st *SQLStore, a TenantAccess, app *Application, endpoint string, d *Deployment)
@@ -175,6 +177,7 @@ func TestApplyDeploymentPreconditions(t *testing.T) {
 // revision inside every value and per-service cap still marshals past the frame bound. The
 // plan refuses it before any row exists.
 func TestPlanDeploymentRefusesAnOversizedFrame(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -203,6 +206,7 @@ func TestPlanDeploymentRefusesAnOversizedFrame(t *testing.T) {
 // endpoint's cap refuses it while the row is still planned. JSON escapes '<' as six bytes: four
 // 10000-byte values marshal to about 240 KiB.
 func TestApplyDeploymentHonoursTheEndpointFrameCap(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -242,6 +246,7 @@ func TestApplyDeploymentHonoursTheEndpointFrameCap(t *testing.T) {
 
 // A frame that never left fails its row even when a disconnect abandoned it first.
 func TestFailDeploymentCoversApplyingAndUnknown(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -273,6 +278,7 @@ func settledResult(d *Deployment, outcome string, newID string) protocol.Deploym
 }
 
 func TestSettleDeploymentRebindsAndAdvances(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -310,6 +316,7 @@ func TestSettleDeploymentRebindsAndAdvances(t *testing.T) {
 }
 
 func TestSettleDeploymentFromUnknownAndAbandon(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -336,6 +343,7 @@ func TestSettleDeploymentFromUnknownAndAbandon(t *testing.T) {
 }
 
 func TestPruneSweepsStaleApplying(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -355,6 +363,7 @@ func TestPruneSweepsStaleApplying(t *testing.T) {
 }
 
 func TestSettleRebindRefusesMissingResource(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -376,6 +385,7 @@ func TestSettleRebindRefusesMissingResource(t *testing.T) {
 // A newer plan was built against the containers the late answer replaces: the answer settles
 // and the plan expires.
 func TestLateResultSettlesPastANewerPlan(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -413,6 +423,7 @@ func TestLateResultSettlesPastANewerPlan(t *testing.T) {
 
 // A newer row that has been applied is state someone acted on: the late answer changes nothing.
 func TestLateResultAfterNewerApplyIsIgnored(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -447,6 +458,7 @@ func TestLateResultAfterNewerApplyIsIgnored(t *testing.T) {
 // A result that does not fit the plan leaves the row unknown with the caller's detail and an
 // audit row; a settled row or another endpoint's row is not touched.
 func TestRefuseDeploymentResult(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -484,6 +496,7 @@ func TestRefuseDeploymentResult(t *testing.T) {
 
 // A refusal follows the settle rule: a row superseded by a newer applied one is left alone.
 func TestRefuseSupersededDeploymentResult(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -515,6 +528,7 @@ func TestRefuseSupersededDeploymentResult(t *testing.T) {
 }
 
 func TestLateResultAfterReleaseIsIgnored(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -537,6 +551,7 @@ func TestLateResultAfterReleaseIsIgnored(t *testing.T) {
 }
 
 func TestSettleDeploymentRefusesIncompleteOrWrongIdentities(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(*protocol.DeploymentResult){
 		"succeeded without every service": func(r *protocol.DeploymentResult) { r.Services = r.Services[:0] },
 		"unpinned image":                  func(r *protocol.DeploymentResult) { r.Services[0].ImageID = "sha256:" + strings.Repeat("f", 64) },
@@ -563,6 +578,7 @@ func TestSettleDeploymentRefusesIncompleteOrWrongIdentities(t *testing.T) {
 }
 
 func TestConcurrentSettlesCommitOnce(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	if st.driver != "postgres" {
 		t.Skip("concurrent settles need real row locks")
@@ -644,6 +660,7 @@ func TestConcurrentSettlesCommitOnce(t *testing.T) {
 }
 
 func TestSettleDeploymentRefusesOversizedResult(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -670,6 +687,7 @@ func TestSettleDeploymentRefusesOversizedResult(t *testing.T) {
 }
 
 func TestPlanAndReleaseNeverLeaveALivePlanForAReleasedInstance(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	if st.driver != "postgres" {
 		t.Skip("interleaving needs real row locks")
@@ -758,6 +776,7 @@ func pulledApply(t *testing.T, services []ApplicationService, digests map[string
 }
 
 func TestApplyDeploymentCarriesThePullAndItsCredential(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}, {Name: "api", Image: "ghcr.io/org/api:1"}, {Name: "db", Image: "postgres:16"}}
 	digests := map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}, "api": {"ghcr.io/org/api@" + digestOf("b")}, "db": {"postgres@" + digestOf("c")}}
 	reply := map[string]fakeReply{"ghcr.io/org/web:1.2": {digest: digestOf("1")}, "ghcr.io/org/api:1": {digest: digestOf("2")}, "docker.io/library/postgres:16": {digest: digestOf("3")}}
@@ -788,6 +807,7 @@ func TestApplyDeploymentCarriesThePullAndItsCredential(t *testing.T) {
 }
 
 func TestApplyDeploymentSendsNoCredentialForAnAnonymousPull(t *testing.T) {
+	t.Parallel()
 	_, _, _, _, _, req := pulledApply(t, []ApplicationService{{Name: "db", Image: "postgres:16"}}, map[string][]string{"db": {"postgres@" + digestOf("c")}}, map[string]fakeReply{"docker.io/library/postgres:16": {digest: digestOf("3")}})
 	if req.Registries != nil || req.Services[0].Pull == nil {
 		t.Fatalf("request: %+v", req)
@@ -799,6 +819,7 @@ func TestApplyDeploymentSendsNoCredentialForAnAnonymousPull(t *testing.T) {
 
 // A digest-pinned spec reference names no tag, so the frame asks for none.
 func TestApplyDeploymentSendsNoTagForADigestPinnedReference(t *testing.T) {
+	t.Parallel()
 	image := "ghcr.io/org/web@" + digestOf("5")
 	_, _, _, _, _, req := pulledApply(t, []ApplicationService{{Name: "web", Image: image}}, map[string][]string{"web": {image}}, nil)
 	if p := req.Services[0].Pull; p == nil || p.Reference != image || p.Tag != "" {
@@ -812,6 +833,7 @@ func TestApplyDeploymentSendsNoTagForADigestPinnedReference(t *testing.T) {
 // A result mixing a pulled and a pinned service is checked per service: each must carry its
 // own identity, and swapping them is refused.
 func TestSettleDeploymentVerifiesAMixedResult(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}, {Name: "db", Image: "postgres:16"}}
 	digests := map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}, "db": {"postgres@" + digestOf("c")}}
 	st, a, app, endpoint, _ := pullFixture(t, services, digests)
@@ -861,6 +883,7 @@ func TestSettleDeploymentVerifiesAMixedResult(t *testing.T) {
 }
 
 func TestSettleDeploymentVerifiesThePull(t *testing.T) {
+	t.Parallel()
 	st, _, _, endpoint, d, _ := pulledApply(t, []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}}, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}}, map[string]fakeReply{"ghcr.io/org/web:1.2": {digest: digestOf("1")}})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -895,6 +918,7 @@ func TestSettleDeploymentVerifiesThePull(t *testing.T) {
 
 // Turning anonymous pull off between plan and apply stops a pull from an unconfigured host.
 func TestApplyDeploymentRechecksTheAnonymousPullPolicy(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := pullFixture(t, []ApplicationService{{Name: "db", Image: "postgres:16"}}, map[string][]string{"db": {"postgres@" + digestOf("c")}})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -915,6 +939,7 @@ func TestApplyDeploymentRechecksTheAnonymousPullPolicy(t *testing.T) {
 
 // The frame's mounts and volumes are the plan's, unchanged.
 func TestApplyDeploymentCarriesMountsAndVolumes(t *testing.T) {
+	t.Parallel()
 	webBind := protocol.Mount{Kind: protocol.MountBind, Source: "/srv/web", Target: "/srv", ReadOnly: true}
 	st, a, app, m := volumesFixture(t, volumesSpec(), map[string][]protocol.Mount{"web": {webBind}})
 	ctx := context.Background()
@@ -936,6 +961,7 @@ func TestApplyDeploymentCarriesMountsAndVolumes(t *testing.T) {
 // Spec and plan caps keep binds far below the agent's frame bound, so the frame check stays
 // the guard: a frame of long binds past the endpoint's cap is refused while the row is planned.
 func TestApplyDeploymentRefusesAFrameOfLongBinds(t *testing.T) {
+	t.Parallel()
 	var volumes []ApplicationVolume
 	var mounts []protocol.Mount
 	for i := range protocol.MaxMounts {

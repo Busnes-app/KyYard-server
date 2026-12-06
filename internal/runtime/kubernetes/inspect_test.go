@@ -49,6 +49,7 @@ func running() corev1.ContainerState {
 // no message; a Deployment that is gone answers Missing, one recreated under the name its own
 // UID, and more pods than an answer reports is an error.
 func TestInspectReadsTheDeploymentAndItsPods(t *testing.T) {
+	t.Parallel()
 	waiting := corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff", Message: "secret-canary back-off"}}
 	other := webPod("shop-web-x", testPodUID, running(), 0)
 	other.Labels = map[string]string{"app": "other"}
@@ -95,6 +96,7 @@ func TestInspectReadsTheDeploymentAndItsPods(t *testing.T) {
 
 // A terminated container keeps its reason word; a reason that is not one word is dropped.
 func TestInspectKeepsOnlyReasonWords(t *testing.T) {
+	t.Parallel()
 	exited := corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1}}
 	pulling := corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "image pull: secret-canary"}}
 	c, _ := cluster(t, rolledOut(), webPod("shop-web-a", testPodUID, exited, 0), webPod("shop-web-b", testUID, pulling, 0))
@@ -114,6 +116,7 @@ func TestInspectKeepsOnlyReasonWords(t *testing.T) {
 // Pods are selected by the Deployment's own selector, which Kubernetes keeps immutable, not by its
 // editable labels: a pod of another instance under the same service label is not the target's.
 func TestInspectSelectsByTheDeploymentSelector(t *testing.T) {
+	t.Parallel()
 	foreign := webPod("shop-web-x", testUID, running(), 7)
 	foreign.Labels[render.LabelInstance] = "77777777-8888-4999-8aaa-bbbbbbbbbbbb"
 	for name, edit := range map[string]func(*appsv1.Deployment){
@@ -142,6 +145,7 @@ func TestInspectSelectsByTheDeploymentSelector(t *testing.T) {
 
 // A refused or failed read is an error the agent sends as unavailable, never Missing.
 func TestInspectReadErrors(t *testing.T) {
+	t.Parallel()
 	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "apps", Resource: "deployments"}, "shop-web", nil)
 	for name, fail := range map[string]struct{ verb, resource string }{
 		"deployment get forbidden": {"get", "deployments"},

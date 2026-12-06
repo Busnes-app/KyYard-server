@@ -14,6 +14,7 @@ import (
 )
 
 func TestExecAdmissionIsolationAndOverflow(t *testing.T) {
+	t.Parallel()
 	var registry execRegistry
 	c := &agentConn{endpointID: "host"}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -62,6 +63,7 @@ func TestExecAdmissionIsolationAndOverflow(t *testing.T) {
 	}
 }
 func TestExecGlobalAdmissionBound(t *testing.T) {
+	t.Parallel()
 	var registry execRegistry
 	for i := 0; i < 128; i++ {
 		if registry.open(&agentConn{endpointID: fmt.Sprint(i)}, "actor", fmt.Sprint(i/32), func() {}) == nil {
@@ -74,6 +76,7 @@ func TestExecGlobalAdmissionBound(t *testing.T) {
 }
 
 func TestExecGlobalAdmissionBoundOrganizationShare(t *testing.T) {
+	t.Parallel()
 	var registry execRegistry
 	for i := 0; i < 32; i++ {
 		if registry.open(&agentConn{endpointID: fmt.Sprint(i)}, "actor", "a", func() {}) == nil {
@@ -88,6 +91,7 @@ func TestExecGlobalAdmissionBoundOrganizationShare(t *testing.T) {
 	}
 }
 func TestExecNormalClosePreservesBusyControlSocket(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	accepted := make(chan *websocket.Conn, 1)
@@ -136,6 +140,7 @@ func TestExecNormalClosePreservesBusyControlSocket(t *testing.T) {
 }
 
 func TestMembershipChangeClosesOnlyThatOrganizationsStreams(t *testing.T) {
+	t.Parallel()
 	var execs execRegistry
 	keep, keepCancel := context.WithCancel(context.Background())
 	defer keepCancel()

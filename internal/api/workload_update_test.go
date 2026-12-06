@@ -49,6 +49,7 @@ func (f *workloadFleet) check(t *testing.T, path string) workloadCheck {
 }
 
 func TestWorkloadUpdateCheckVerdicts(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	f.anonymousPulls(t)
 	remote := "sha256:" + strings.Repeat("b", 64)
@@ -99,6 +100,7 @@ func TestWorkloadUpdateCheckVerdicts(t *testing.T) {
 }
 
 func TestWorkloadUpdateCheckRefusals(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	api.SetDigestResolverForTest(f.s, &fakeDigests{digest: "sha256:" + strings.Repeat("b", 64)})
 	f.report(t, webPod("web-1", protocol.PodContainer{Name: "web", Image: "ghcr.io/acme/web:2", ImageID: "ghcr.io/acme/web@sha256:" + strings.Repeat("a", 64)}))
@@ -139,6 +141,7 @@ func TestWorkloadUpdateCheckRefusals(t *testing.T) {
 }
 
 func TestWorkloadUpdateCheckCapsContainers(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	f.anonymousPulls(t)
 	fake := &fakeDigests{digest: "sha256:" + strings.Repeat("b", 64)}
@@ -156,6 +159,7 @@ func TestWorkloadUpdateCheckCapsContainers(t *testing.T) {
 
 // Pods that change while the registry answers refuse the answer.
 func TestWorkloadUpdateCheckPodsChanged(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, workloadCaps...)
 	f.anonymousPulls(t)
 	old, next := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("c", 64)
@@ -178,6 +182,7 @@ func TestWorkloadUpdateCheckPodsChanged(t *testing.T) {
 // An old report may predate a rollout made outside KyYard: the check asks the agent for a fresh
 // one and compares with that. A young report is used as it is.
 func TestWorkloadUpdateCheckRefreshesAnOldInventory(t *testing.T) {
+	t.Parallel()
 	f := newWorkloadFleet(t, append(slices.Clone(workloadCaps), protocol.CapabilityInventoryRefresh)...)
 	f.anonymousPulls(t)
 	remote, old := "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("a", 64)

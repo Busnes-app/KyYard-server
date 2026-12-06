@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/Busnes-app/kyyard-server/internal/config"
+	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 
 // Metrics frames land as bounded samples readable only inside the organization.
 func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
+	t.Parallel()
 	// The subject is the behaviour at the ceiling, not its height: a hundred thousand rows
 	// costs minutes against PostgreSQL and proves nothing a hundred do not.
 	s, st, cfg := setupTestServerWith(t, func(c *config.Config) { c.Database.SampleCeiling = 100 })
@@ -31,7 +34,12 @@ func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_envadmin", Role: store.RoleEnvironmentAdmin, Status: "active"})
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_viewer", Role: store.RoleReadOnly, Status: "active"})
 	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "b", UserID: "usr_stranger", Role: store.RoleOrganizationAdmin, Status: "active"})
-	httpSrv := httptest.NewServer(s)
+	var handlers sync.WaitGroup
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handlers.Add(1)
+		defer handlers.Done()
+		s.ServeHTTP(w, r)
+	}))
 	defer httpSrv.Close()
 	ag := enrollAgent(t, s, st, admin, "host-m")
 	if w := tenantRequest(s, admin, "POST", "/api/organizations/a/endpoints/"+ag.id+"/approve", `{"fingerprint":"`+ag.fp+`"}`, true); w.Code != 204 {
@@ -93,10 +101,16 @@ func TestMetricsFramesAreStoredAndScoped(t *testing.T) {
 	if len(latest) != 2 {
 		t.Fatalf("refused frame was stored: %d", len(latest))
 	}
+	// Wait for the rejected socket's handler (including markOffline's store writes) to exit
+	// completely before fillSamples opens a direct SQLite handle to seed the row ceiling.
+	// httptest.Server.Close does not track hijacked WebSocket handlers, so wait on the wrapper.
+	handlers.Wait()
+	if s.Connected(ag.id) {
+		t.Fatal("agent remained connected after handler exited")
+	}
 	// At the row ceiling a frame is answered with an error frame and the session continues;
 	// a second frame inside the cadence is dropped before the store sees it.
 	fillSamples(t, cfg.Database, ag.id, st.SampleCeiling()-2)
-	waitFor(t, func() bool { return !s.Connected(ag.id) })
 	sock, _ = connect(t, ctx, httpSrv.URL, ag, ag.priv, protocol.Version)
 	writeEnvelope(t, ctx, sock.conn, protocol.TypeMetrics, protocol.Metrics{ObservedAt: time.Now(), Samples: []protocol.Sample{{ContainerID: "c3"}, {ContainerID: "c4"}, {ContainerID: "c5"}}})
 	if e := readEnvelope(t, ctx, sock.conn); e.Type != protocol.TypeError || !strings.Contains(string(e.Payload), "samples_budget_exhausted") {
@@ -154,6 +168,7 @@ func fillSamples(t *testing.T, dbCfg config.DatabaseConfig, endpointID string, n
 // When storage runs short the fleet must stay visible: metrics go first, inventory only if
 // that was not enough, and heartbeats, endpoint state and the audit trail never.
 func TestTelemetryBacksOffUnderRetentionPressure(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -227,6 +242,7 @@ func TestTelemetryBacksOffUnderRetentionPressure(t *testing.T) {
 // The hourly summary is a separate route from the raw samples, so a caller knows which
 // resolution it asked for, and it is scoped exactly as the raw one is.
 func TestContainerRollupsAreServedAndScoped(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

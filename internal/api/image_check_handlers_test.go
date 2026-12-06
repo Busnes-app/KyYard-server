@@ -63,6 +63,7 @@ func (f *fakeDigests) Head(ctx context.Context, _ registry.Reference, cred *regi
 }
 
 func TestImageCheckRoutes(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

@@ -23,6 +23,7 @@ func setEndpointState(t *testing.T, st *SQLStore, id, name, state string) {
 // A feed is shown once, stored as a hash, managed by the organization administrator only and
 // audited without its secret; revoking it ends it at once.
 func TestStatusFeedLifecycle(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -116,6 +117,7 @@ func TestStatusFeedLifecycle(t *testing.T) {
 }
 
 func TestStatusFeedLimit(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	org := TenantAccess{ActorID: a.ActorID, OrganizationID: a.OrganizationID}
@@ -133,6 +135,7 @@ func TestStatusFeedLimit(t *testing.T) {
 // restarting, dead, or exited against a keep-running restart policy. Stale inventory of an
 // offline endpoint is not read, and another organization's feed sees none of it.
 func TestStatusFeedReportsWhatIsDown(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -219,6 +222,7 @@ func TestStatusFeedReportsWhatIsDown(t *testing.T) {
 // A feed token reads its own organization only, both ways, and an organization administrator
 // cannot list or revoke another organization's feed.
 func TestStatusFeedTenantIsolation(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -290,6 +294,7 @@ func audited(t *testing.T, st *SQLStore, action, resource, result, token string)
 
 // A cluster reports each node that is not ready.
 func TestStatusFeedReportsNotReadyNodes(t *testing.T) {
+	t.Parallel()
 	observed := time.Date(2026, 10, 31, 9, 0, 0, 0, time.UTC)
 	raw, _ := json.Marshal(protocol.Snapshot{Engine: protocol.Engine{Version: "v1.36.0"}, Kubernetes: &protocol.KubernetesInventory{Nodes: []protocol.Node{{Name: "cp-1", Ready: true}, {Name: "worker-2", Ready: false}}}})
 	items := downInSnapshot(DownItem{EndpointID: "ep", Endpoint: "cluster"}, protocol.RuntimeKubernetes, observed, raw)
@@ -301,6 +306,7 @@ func TestStatusFeedReportsNotReadyNodes(t *testing.T) {
 // An agent that cannot read its runtime reports facts only: an empty inventory with no engine.
 // That is one runtime_unreachable item, never an all-clear, for a Docker host and a cluster alike.
 func TestStatusFeedReportsAnUnreadableRuntime(t *testing.T) {
+	t.Parallel()
 	observed := time.Date(2026, 10, 31, 9, 0, 0, 0, time.UTC)
 	for _, c := range []struct {
 		runtime string

@@ -9,6 +9,7 @@ import (
 // A namespace mode reaches the create body only as the network mode the frame names; an
 // attachment called host or container:<id> never becomes one.
 func TestExplicitBodyNeverTakesTheModeFromANamespaceAttachment(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"host", "container:db"} {
 		var body containerCreate
 		explicitBody(&body, &protocol.ExplicitService{Networks: []protocol.NetworkAttachmentSpec{{Name: name}}})

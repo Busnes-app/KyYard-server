@@ -14,14 +14,6 @@ import (
 	"github.com/Busnes-app/kyyard-server/internal/registry"
 )
 
-func TestDeploymentsTableExists(t *testing.T) {
-	st, _ := tenantAtomicStore(t)
-	var n int
-	if err := st.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM deployments`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("deployments table: %d %v", n, err)
-	}
-}
-
 func planFixture(t *testing.T) (*SQLStore, TenantAccess, *Application, string, protocol.Snapshot, *ApplicationMapping) {
 	t.Helper()
 	st, a, app, endpoint, snapshot, m := mappingFixture(t)
@@ -49,6 +41,7 @@ func planRequest(m *ApplicationMapping) PlanRequest {
 }
 
 func TestPlanDeploymentBindsIdentities(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, snapshot, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -87,6 +80,7 @@ func TestPlanDeploymentBindsIdentities(t *testing.T) {
 }
 
 func TestPlanDeploymentRefusesStaleAndBlocked(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -132,6 +126,7 @@ func TestPlanDeploymentRefusesStaleAndBlocked(t *testing.T) {
 }
 
 func TestPlanDeploymentReplacesAndExpires(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -160,6 +155,7 @@ func TestPlanDeploymentReplacesAndExpires(t *testing.T) {
 }
 
 func TestPlanDeploymentRoles(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -181,6 +177,7 @@ func TestPlanDeploymentRoles(t *testing.T) {
 // requires a non-empty image ID) but cannot back a real InspectionTarget. PlanDeployment must
 // refuse it rather than mint a plan naming a container with no identity to recheck at apply.
 func TestPlanDeploymentRefusesInvalidReplacementIdentity(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -218,6 +215,7 @@ func TestPlanDeploymentRefusesInvalidReplacementIdentity(t *testing.T) {
 }
 
 func TestReleaseRefusesLivePlanAndDeletesExpired(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -240,6 +238,7 @@ func TestReleaseRefusesLivePlanAndDeletesExpired(t *testing.T) {
 }
 
 func TestMigration24ShapesDeployments(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	for _, col := range []string{"applied_by", "applied_at", "deadline", "settled_at", "detail", "result"} {
@@ -255,6 +254,7 @@ func TestMigration24ShapesDeployments(t *testing.T) {
 }
 
 func TestPlanDeploymentRespectsLiveRows(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -353,6 +353,7 @@ func setAnonymousPull(t *testing.T, st *SQLStore, a TenantAccess, on bool) {
 }
 
 func TestPlanDeploymentPinsARegistryDigest(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}, {Name: "db", Image: "postgres:16"}}
 	st, a, app, _, snapshot := pullFixture(t, services, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}, "db": {"postgres@" + digestOf("b")}})
 	ctx := context.Background()
@@ -426,6 +427,7 @@ func isBlocked(err error, blocker string) bool {
 // A digest reference needs no Head, but its host passes the same destination guard, so a
 // revision cannot pin an image on a private address the organization may not reach.
 func TestPlanDeploymentChecksADigestReferencesHost(t *testing.T) {
+	t.Parallel()
 	pinned := "ghcr.io/org/web@" + digestOf("f")
 	st, a, app, _, _ := pullFixture(t, []ApplicationService{{Name: "web", Image: pinned}}, map[string][]string{"web": {pinned}})
 	ts := st.Tenancy()
@@ -447,6 +449,7 @@ func TestPlanDeploymentChecksADigestReferencesHost(t *testing.T) {
 }
 
 func TestPlanDeploymentRegistryErrorsBlock(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := pullFixture(t, []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}}, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -475,6 +478,7 @@ func TestPlanDeploymentRegistryErrorsBlock(t *testing.T) {
 }
 
 func TestPlanDeploymentUpdateNames(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}, {Name: "db", Image: "ghcr.io/org/db:1"}}
 	st, a, app, _, snapshot := pullFixture(t, services, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}, "db": {"ghcr.io/org/db@" + digestOf("b")}})
 	ctx := context.Background()
@@ -514,6 +518,7 @@ func TestPlanDeploymentUpdateNames(t *testing.T) {
 }
 
 func TestPlanDeploymentPinnedReferenceSkipsTheRegistry(t *testing.T) {
+	t.Parallel()
 	pinned, db := "ghcr.io/org/x@"+digestOf("c"), "postgres@"+digestOf("d")
 	st, a, app, _, _ := pullFixture(t, []ApplicationService{{Name: "pinned", Image: pinned}, {Name: "db", Image: db}}, map[string][]string{"pinned": {pinned}, "db": {db}})
 	ctx := context.Background()
@@ -544,6 +549,7 @@ func TestPlanDeploymentPinnedReferenceSkipsTheRegistry(t *testing.T) {
 }
 
 func TestPlanDeploymentRefusesAChangeMidResolve(t *testing.T) {
+	t.Parallel()
 	services := []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}}
 	st, a, app, _, _ := pullFixture(t, services, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}})
 	ctx := context.Background()
@@ -565,6 +571,7 @@ func TestPlanDeploymentRefusesAChangeMidResolve(t *testing.T) {
 // The plan builds the real frame, secret values included, measures it against the endpoint's
 // cap and drops it: at the legacy cap it is refused, at 320 KiB the stored plan holds no value.
 func TestPlanDeploymentMeasuresTheFrame(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _ := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -609,6 +616,7 @@ func TestPlanDeploymentMeasuresTheFrame(t *testing.T) {
 // An update plan decrypts the registry credential into the frame it measures and stores none of
 // it. The proof it measured the credential: a cap the frame fits without it refuses the plan.
 func TestPlanDeploymentDropsTheCredentialItMeasured(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _ := pullFixture(t, []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}}, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -650,6 +658,7 @@ func TestPlanDeploymentDropsTheCredentialItMeasured(t *testing.T) {
 
 // frameBlocker names the first thing that stops a frame: credentials, validity, then size.
 func TestFrameBlocker(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	env := map[string]string{}
 	for _, n := range []string{"A", "B", "C", "D"} {
@@ -693,6 +702,7 @@ func TestFrameBlocker(t *testing.T) {
 
 // A plan the endpoint's agent could not run is refused at plan time, not at apply.
 func TestPlanDeploymentRequiresAgentCapabilities(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -724,6 +734,7 @@ func TestPlanDeploymentRequiresAgentCapabilities(t *testing.T) {
 // Each mapped service needs a live inspection of the container the preflight names, and that
 // inspection must find nothing a recreate would drop. The refusal names the service.
 func TestPlanDeploymentChecksTheLiveInspection(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -774,6 +785,7 @@ func TestPlanDeploymentChecksTheLiveInspection(t *testing.T) {
 
 // An update that pulls needs deployment.pull; a plan with no pull does not.
 func TestPlanDeploymentRefusesAPullTheAgentCannotRun(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _ := pullFixture(t, []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1.2"}}, map[string][]string{"web": {"ghcr.io/org/web@" + digestOf("a")}})
 	ctx := context.Background()
 	ts := st.Tenancy()

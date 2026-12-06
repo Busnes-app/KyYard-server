@@ -59,6 +59,7 @@ func replicas(n int32) *int32 { return &n }
 // Workload commands name their target in the reference, check its shape before any row, and
 // check the endpoint, the granted namespace and the inventory inside the transaction.
 func TestWorkloadCommands(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -140,6 +141,7 @@ func testApply() WorkloadApply {
 // an ungranted namespace or a spec the protocol refuses, and settled from a deployment.result
 // with no request ID and the workload service. Nothing it audits carries a value.
 func TestWorkloadApplyCommand(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -241,6 +243,7 @@ func testRun() WorkloadApply {
 // create frame refuses, and settled from the same deployment.result. Nothing it audits carries a
 // value.
 func TestWorkloadRunCommand(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -334,6 +337,7 @@ func TestWorkloadRunCommand(t *testing.T) {
 // A pod terminal matches the inventory's pod: namespace granted, name confirmed, the UID the
 // inventory knows, Running, and the container present. A pod spec never opens on a Docker host.
 func TestOpenPodExecTarget(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -382,6 +386,7 @@ func TestOpenPodExecTarget(t *testing.T) {
 // CheckWorkloadFrame refuses what CreateWorkloadApply and CreateWorkloadRun refuse, and writes
 // nothing: no command, so a later create is not busy.
 func TestCheckWorkloadFrame(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

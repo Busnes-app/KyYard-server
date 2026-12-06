@@ -17,6 +17,7 @@ import (
 )
 
 func TestChecksFailsOnAScratchDirMissingTheDatabase(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "1.0.0")
 	if err != nil {
@@ -66,8 +67,7 @@ func TestChecksFailsOnAScratchDirMissingTheDatabase(t *testing.T) {
 }
 
 func TestChecksPassesOnACompleteScratchDir(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "1.0.0")
 	if err != nil {
@@ -95,6 +95,7 @@ func TestChecksPassesOnACompleteScratchDir(t *testing.T) {
 }
 
 func TestDrillRootIsUnderTheDataDir(t *testing.T) {
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	root := backup.DrillRoot(cfg)
 	rel, err := filepath.Rel(cfg.Database.DataDir, root)
@@ -112,8 +113,7 @@ func manifestFor(payload recoveryclient.Payload) capsule.Manifest {
 }
 
 func TestDrillChecksDecodedManifest(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "1.0.0")
 	if err != nil {
@@ -167,8 +167,7 @@ func TestDrillChecksDecodedManifest(t *testing.T) {
 }
 
 func TestDrillRejectsMalformedRecipes(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	original, err := backup.Collect(context.Background(), cfg, "test")
 	if err != nil {
@@ -208,10 +207,13 @@ func TestDrillRejectsMalformedRecipes(t *testing.T) {
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			subCfg := *cfg
+			subCfg.Database.DataDir = t.TempDir()
 			payload := original
 			payload.VerificationRecipe = maps.Clone(original.VerificationRecipe)
 			mutate(payload.VerificationRecipe)
-			result, err := backup.RunDrill(context.Background(), cfg, payload)
+			result, err := backup.RunDrill(context.Background(), &subCfg, payload)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -233,7 +235,7 @@ func TestDrillRejectsMalformedRecipes(t *testing.T) {
 			if !opened || !failed {
 				t.Fatalf("did not fail the opened recipe: %+v", result)
 			}
-			entries, err := os.ReadDir(backup.DrillRoot(cfg))
+			entries, err := os.ReadDir(backup.DrillRoot(&subCfg))
 			if err != nil || len(entries) != 0 {
 				t.Fatalf("scratch not cleaned: %v %v", entries, err)
 			}
@@ -250,10 +252,11 @@ func TestDrillRejectsMalformedRecipes(t *testing.T) {
 }
 
 func TestDrillRejectsDamagedPayload(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
 	for _, kind := range []string{"missing database", "empty database", "corrupt database", "missing environment", "corrupt session key", "corrupt instance key"} {
 		t.Run(kind, func(t *testing.T) {
+			if kind != "missing environment" {
+				t.Parallel()
+			}
 			cfg, _ := payloadConfig(t)
 			payload, err := backup.Collect(context.Background(), cfg, "test")
 			if err != nil {
@@ -294,8 +297,7 @@ func TestDrillRejectsDamagedPayload(t *testing.T) {
 }
 
 func TestChecksSQLiteFilenameIsNotADSN(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "test")
 	if err != nil {
@@ -316,8 +318,7 @@ func TestChecksSQLiteFilenameIsNotADSN(t *testing.T) {
 
 // A capsule from another schema must fail the drill, not migrate silently on first start.
 func TestDrillChecksSchemaVersion(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	cfg, _ := payloadConfig(t)
 	payload, err := backup.Collect(context.Background(), cfg, "test")
 	if err != nil {

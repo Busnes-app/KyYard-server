@@ -49,6 +49,7 @@ func countRows(t *testing.T, st *SQLStore, query string, args ...any) int {
 }
 
 func TestPlanPriorRevision(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, _, _, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -124,6 +125,7 @@ func TestPlanPriorRevision(t *testing.T) {
 }
 
 func TestRemoveApplicationBuildsARemovalAndSettles(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -183,6 +185,7 @@ func TestRemoveApplicationBuildsARemovalAndSettles(t *testing.T) {
 }
 
 func TestRemovalPreconditions(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for name, tc := range map[string]struct {
 		mutate func(t *testing.T, st *SQLStore, a TenantAccess, app *Application, endpoint string, m *ApplicationMapping) RemovalBody
@@ -311,6 +314,7 @@ func twoContainerRemoval(t *testing.T) (*SQLStore, TenantAccess, *Application, s
 }
 
 func TestRemovalPartialSettle(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, instance, d := twoContainerRemoval(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -348,6 +352,7 @@ func TestRemovalPartialSettle(t *testing.T) {
 }
 
 func TestRemovalResultRefusesIdentities(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, d := twoContainerRemoval(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -391,6 +396,7 @@ func historyRow(t *testing.T, st *SQLStore, from string, revision int, state str
 }
 
 func TestPruneKeepsCurrentAndPreviousHistory(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -435,6 +441,7 @@ func TestPruneKeepsCurrentAndPreviousHistory(t *testing.T) {
 }
 
 func TestPruneRemovedApplications(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -466,6 +473,7 @@ func TestPruneRemovedApplications(t *testing.T) {
 }
 
 func TestAbandonSweepAndFailAreAudited(t *testing.T) {
+	t.Parallel()
 	audits := func(t *testing.T, st *SQLStore, app, id, outcome, result string) int {
 		return countRows(t, st, `SELECT COUNT(*) FROM audit_records WHERE user_id='system' AND action='application.deploy' AND resource=? AND details=? AND result=?`, app+"/deployments/"+id, "outcome="+outcome, result)
 	}
@@ -525,6 +533,7 @@ func TestAbandonSweepAndFailAreAudited(t *testing.T) {
 }
 
 func TestRemovedApplicationRevivedByAdoption(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -563,6 +572,7 @@ func TestRemovedApplicationRevivedByAdoption(t *testing.T) {
 }
 
 func TestMigration25RefusesUnmappedApply(t *testing.T) {
+	t.Parallel()
 	st, _, app, endpoint, _, m := planFixture(t)
 	insert := func(kind string) error {
 		_, err := st.db.Exec(st.rebind(`INSERT INTO deployments(id,organization_id,environment_id,application_id,instance_id,endpoint_id,project,kind,state,revision,spec_digest,mapping_version,plan,created_by,created_at,expires_at) SELECT ?,organization_id,environment_id,id,?,?,'shop',?,'failed',1,'x',0,'{}','actor',created_at,created_at FROM applications WHERE id=?`), uuid.NewString(), m.InstanceID, endpoint, kind, app.ID)
@@ -577,6 +587,7 @@ func TestMigration25RefusesUnmappedApply(t *testing.T) {
 }
 
 func TestDeploymentCarriesEndpointName(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := planFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -601,6 +612,7 @@ func TestDeploymentCarriesEndpointName(t *testing.T) {
 // project KyYard would stop tracking: an unadopted one in the inventory, or one an apply of
 // unknown outcome may have created.
 func TestRemovalRefusesOrphaningContainers(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	refused := func(t *testing.T, st *SQLStore, a TenantAccess, app *Application, instance, want string) {
 		t.Helper()
@@ -653,6 +665,7 @@ func TestRemovalRefusesOrphaningContainers(t *testing.T) {
 
 // A removed application's history is kept by its own retention, not the 90-day history rule.
 func TestPruneKeepsRemovedApplicationHistory(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -693,6 +706,7 @@ func TestPruneKeepsRemovedApplicationHistory(t *testing.T) {
 
 // A refused removal result audits as application.destroy.
 func TestRefuseRemovalResultAuditsDestroy(t *testing.T) {
+	t.Parallel()
 	st, _, app, endpoint, _, d := twoContainerRemoval(t)
 	if err := st.Tenancy().RefuseDeploymentResult(context.Background(), endpoint, d.ID, "refused"); err != nil {
 		t.Fatal(err)

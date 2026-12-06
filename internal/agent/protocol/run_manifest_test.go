@@ -8,6 +8,7 @@ import (
 )
 
 func TestManifestRunFrameAndSummaryMustAgree(t *testing.T) {
+	t.Parallel()
 	raw := json.RawMessage(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"web","namespace":"shop"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"web"}},"template":{"metadata":{"labels":{"app":"web"}},"spec":{"containers":[{"name":"web","image":"nginx:stable"}]}}}}`)
 	target := WorkloadRef{Namespace: "shop", Kind: WorkloadDeployment, Name: "web"}
 	n := int32(1)

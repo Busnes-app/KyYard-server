@@ -13,6 +13,7 @@ import (
 const deploymentWire = `{"deployment":"3f2b1c9e-8d4a-4e6f-9a0b-1c2d3e4f5a6b","request_id":"0123456789abcdef0123456789abcdef","endpoint":"ep_1","project":"shop","revision":2,"issued_at":"2026-01-02T03:04:05Z","deadline":"2026-01-02T03:09:05Z","services":[{"name":"web","container_name":"shop-web-1","image_id":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","replaces":{"container_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","image_id":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","created_unix":1700000000},"restart":"always","ports":[{"host_ip":"127.0.0.1","host":8080,"container":80,"protocol":"tcp"}],"env":{"TOKEN":"x"},"mounts":[]}]}`
 
 func TestDeploymentRequestWireUnchanged(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	b, err := json.Marshal(goodDeployment(now))
 	if err != nil {
@@ -31,6 +32,7 @@ func explicitRequest(now time.Time) DeploymentRequest {
 }
 
 func TestExplicitDeploymentRequest(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if err := explicitRequest(now).Validate(now); err != nil {
 		t.Fatalf("recreate: %v", err)
@@ -133,6 +135,7 @@ func TestExplicitDeploymentRequest(t *testing.T) {
 
 // A populated explicit service survives the wire unchanged.
 func TestExplicitServiceRoundTrip(t *testing.T) {
+	t.Parallel()
 	timeout := 30
 	in := ExplicitService{Command: []string{"sh", "-c", "a"}, Entrypoint: []string{"/init"}, User: "1000:1000", WorkingDir: "/srv", Hostname: "web",
 		Labels: map[string]string{"a": "b"}, NetworkMode: "bridge", Networks: []NetworkAttachmentSpec{{Name: "n", Aliases: []string{"web"}, IP: "10.0.0.2"}},
@@ -169,6 +172,7 @@ func manyOptions(n int) map[string]string {
 }
 
 func TestRollbackStepCodes(t *testing.T) {
+	t.Parallel()
 	r := goodResult()
 	r.Outcome, r.Code = OutcomeFailed, ResultStepFailed
 	r.Steps = []DeploymentStep{
@@ -191,6 +195,7 @@ func TestRollbackStepCodes(t *testing.T) {
 // An explicit precondition names an Engine key it cannot carry the way the configuration read
 // does, host_config:<Key>, beside the known codes.
 func TestUnsupportedStepNamesEngineKeys(t *testing.T) {
+	t.Parallel()
 	for detail, ok := range map[string]bool{
 		"resource_limits,dns,host_config:UTSMode": true,
 		"host_config:OomKillDisable":              true,

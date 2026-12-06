@@ -17,8 +17,7 @@ import (
 )
 
 func TestInstallerCredentialsSealAndDrillRequiresThem(t *testing.T) {
-	t.Setenv("KY_PORT", "8080")
-	t.Setenv("KY_DB_DRIVER", "sqlite")
+	t.Parallel()
 	ctx := context.Background()
 	cfg, st := sqliteInstance(t)
 	dir := t.TempDir()

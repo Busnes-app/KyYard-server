@@ -166,6 +166,7 @@ func TestEnrollmentRoutes(t *testing.T) {
 
 // HTTP-only installs explain remote setup instead of producing a same-host command.
 func TestEnrollmentTokenWithoutHTTPSExplainsRemoteSetup(t *testing.T) {
+	t.Parallel()
 	s, st, _ := setupTestServer(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -194,6 +195,7 @@ func TestEnrollmentTokenWithoutHTTPSExplainsRemoteSetup(t *testing.T) {
 }
 
 func TestEnrollmentCommandRunsOneRemoteContainer(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	cfg.Server.AgentImage = ""
 	cfg.Server.DockerSocket, _ = installedImageSocket(t)
@@ -284,6 +286,7 @@ func installedImageSocket(t *testing.T) (string, *atomic.Int32) {
 }
 
 func TestEnrollmentWithoutPublishedImageRequiresPin(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	cfg.Server.AppURL = "https://yard.example"
 	cfg.Server.AgentImage = ""
@@ -307,6 +310,7 @@ func TestEnrollmentWithoutPublishedImageRequiresPin(t *testing.T) {
 }
 
 func TestEnrollmentDenialDoesNotTouchDocker(t *testing.T) {
+	t.Parallel()
 	s, st, cfg := setupTestServer(t)
 	cfg.Server.AppURL = "https://yard.example"
 	cfg.Server.AgentImage = ""

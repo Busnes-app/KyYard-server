@@ -9,6 +9,7 @@ import (
 )
 
 func TestEnrollmentLink(t *testing.T) {
+	t.Parallel()
 	token := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
 	link := "https://yard.example:9443/#kyyard=" + token
 	origin, parsed, err := client.ParseLink(link)

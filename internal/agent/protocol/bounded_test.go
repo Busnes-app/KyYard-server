@@ -46,6 +46,7 @@ func TestBoundedDecodeCapsAllocation(t *testing.T) {
 }
 
 func TestShrinkMetricsFitsControlPayload(t *testing.T) {
+	t.Parallel()
 	m := Metrics{ObservedAt: time.Now().UTC(), Samples: make([]Sample, MaxSamples)}
 	for i := range m.Samples {
 		m.Samples[i].ContainerID = strings.Repeat("a", 64)
@@ -68,6 +69,7 @@ func TestShrinkMetricsFitsControlPayload(t *testing.T) {
 }
 
 func TestBoundedHelloCapsCapabilities(t *testing.T) {
+	t.Parallel()
 	var b bytes.Buffer
 	b.WriteString(`{"state":"active","capabilities":[`)
 	for i := 0; i < 500; i++ {

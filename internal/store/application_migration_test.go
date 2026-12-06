@@ -108,6 +108,7 @@ var dataChoice = MigrationChoices{Volumes: map[string]KubernetesVolume{"data": {
 // values, mapped to the namespace; two confirmations with notes close it, and every write is
 // audited on the source and the destination.
 func TestMigrationLifecycle(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "migration-secret-canary"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -255,6 +256,7 @@ func TestMigrationLifecycle(t *testing.T) {
 
 // Only an organization administrator migrates; a reader may read the migration.
 func TestMigrationAuthorization(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -280,6 +282,7 @@ func TestMigrationAuthorization(t *testing.T) {
 // The destination refuses when its name and every suffix are taken, and a source whose definition moved on since the
 // analysis; nothing is created either way.
 func TestMigrationDestination(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -335,6 +338,7 @@ func readyMigration(t *testing.T, ts TenancyStore, a TenantAccess, app, cluster 
 // Abandoning a migration keeps its destination; migrating again names the new destination
 // "<source> on <cluster> (2)", with its own project, and the analysis already names it so.
 func TestMigrationDestinationNaming(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -370,6 +374,7 @@ func TestMigrationDestinationNaming(t *testing.T) {
 // KubernetesProject(base+" (2)") would drop the "-2" suffix entirely and collide with the first
 // destination's project. The second destination must still get a distinct project and succeed.
 func TestMigrationDestinationNamingLongName(t *testing.T) {
+	t.Parallel()
 	source := "checkout-service-frontend-handler-production" // 45 bytes
 	st, a, app, cluster := migrationFixtureNamed(t, source, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
@@ -409,6 +414,7 @@ func TestMigrationDestinationNamingLongName(t *testing.T) {
 // A destination name over 255 bytes is refused at analysis already: the name itself, or the
 // " (2)" a taken name needs.
 func TestMigrationDestinationNameTooLong(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -441,6 +447,7 @@ func TestMigrationDestinationNameTooLong(t *testing.T) {
 // Analysis and choices read the destination's StorageClasses only from a fresh inventory: a stale
 // one is ErrInventoryStale, even for a class the stale snapshot lists.
 func TestMigrationNeedsAFreshDestinationInventory(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -465,6 +472,7 @@ func TestMigrationNeedsAFreshDestinationInventory(t *testing.T) {
 // The source of an open migration cannot be removed; abandoning keeps a created destination and
 // lets the removal through.
 func TestMigrationKeepsTheSource(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -501,6 +509,7 @@ func TestMigrationKeepsTheSource(t *testing.T) {
 // Every apply of an open migration's destination records the migration; the source's applies
 // never do, and a closed migration stops recording.
 func TestMigrationIDOnDestinationApplies(t *testing.T) {
+	t.Parallel()
 	spec := ApplicationSpec{Kind: "compose.v1", Services: []ApplicationService{{Name: "web", Image: "ghcr.io/org/web:1", Restart: "always", Environment: map[string]ApplicationSecretRef{"TOKEN": {SecretRef: "web.TOKEN"}}}}}
 	st, a, app, cluster := migrationFixture(t, spec, map[string]string{"web.TOKEN": "t"})
 	ctx := context.Background()
@@ -569,6 +578,7 @@ func TestMigrationIDOnDestinationApplies(t *testing.T) {
 // clears destination_application_id, and neither confirmation makes sense with nothing left to
 // validate or cut over to.
 func TestMigrationConfirmWithoutDestination(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -601,6 +611,7 @@ func TestMigrationConfirmWithoutDestination(t *testing.T) {
 // A revoked or offline cluster must not receive a destination application holding copied
 // secrets: neither starting nor completing a migration to it succeeds.
 func TestMigrationDestinationEndpointOffline(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -628,6 +639,7 @@ func TestMigrationDestinationEndpointOffline(t *testing.T) {
 // kubernetes extension, so each revision inherits the previous one's for the volumes it still
 // declares. The claim is immutable, so the old choice is what the cluster holds.
 func TestDestinationEditKeepsClaims(t *testing.T) {
+	t.Parallel()
 	st, a, app, cluster := migrationFixture(t, migrationSpec(), map[string]string{"db.PASSWORD": "p"})
 	ctx := context.Background()
 	ts := st.Tenancy()

@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/agent/protocol"
 	"github.com/Busnes-app/kyyard-server/internal/api"
 	"github.com/Busnes-app/kyyard-server/internal/auth"
@@ -23,16 +21,13 @@ import (
 // login response) and the organization id.
 func tenantAdminFixture(t *testing.T) (*api.Server, store.Store, *http.Cookie, string, string) {
 	t.Helper()
-	srv, st, _ := setupTestServer(t)
+	srv, st, cfg := setupTestServer(t)
 
 	const testPassword = "SuperSecretPass123!"
-	hash, err := password.Hash(testPassword)
-	if err != nil {
-		t.Fatalf("hash password: %v", err)
+	user := &store.User{
+		ID: "usr_orgadmin", Username: "orgadmin", PasswordHash: cachedPasswordHash(t, testPassword), Role: "user", Status: "active", SSOProvider: "local",
 	}
-	if err := st.Users().CreateUser(context.Background(), &store.User{
-		ID: "usr_orgadmin", Username: "orgadmin", PasswordHash: hash, Role: "user", Status: "active", SSOProvider: "local",
-	}); err != nil {
+	if err := st.Users().CreateUser(context.Background(), user); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 	orgID := "org_fixture"
@@ -40,13 +35,9 @@ func tenantAdminFixture(t *testing.T) (*api.Server, store.Store, *http.Cookie, s
 		t.Fatalf("create organization: %v", err)
 	}
 
-	body, _ := json.Marshal(map[string]string{"username": "orgadmin", "password": testPassword})
-	req := httptest.NewRequest("POST", "/api/auth/login", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("login: %d %s", w.Code, w.Body)
+	if _, _, err := auth.NewSessionManager(st, cfg.Security).IssueSession(context.Background(), w, httptest.NewRequest("POST", "/api/auth/login", nil), user); err != nil {
+		t.Fatalf("issue session: %v", err)
 	}
 	var session, csrf *http.Cookie
 	for _, c := range w.Result().Cookies() {
@@ -107,6 +98,7 @@ func bearer(srv *api.Server, method, path, token string) *httptest.ResponseRecor
 }
 
 func TestServiceTokenReadsAndIsRefusedWrites(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	for _, path := range []string{"/api/organizations/" + org, "/api/organizations/" + org + "/environments", "/api/organizations/" + org + "/endpoints", "/api/organizations/" + org + "/audit"} {
@@ -145,6 +137,7 @@ func TestServiceTokenReadsAndIsRefusedWrites(t *testing.T) {
 }
 
 func TestServiceTokenCannotFollowLogs(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	w := bearer(srv, "GET", "/api/organizations/"+org+"/endpoints/ep_none/containers/c/logs?follow=1", token)
@@ -162,6 +155,7 @@ func TestServiceTokenCannotFollowLogs(t *testing.T) {
 }
 
 func TestServiceTokenCannotExec(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	w := bearer(srv, "GET", "/api/organizations/"+org+"/endpoints/ep_none/containers/c/exec", token)
@@ -181,6 +175,7 @@ func TestServiceTokenCannotExec(t *testing.T) {
 // A service token's read summary counts only 2xx answers: a refused request is not a read the
 // organization's audit should account for.
 func TestServiceReadSummaryCountsOnlySuccess(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	if w := bearer(srv, "GET", "/api/organizations/"+org, token); w.Code != http.StatusOK {
@@ -207,6 +202,7 @@ func TestServiceReadSummaryCountsOnlySuccess(t *testing.T) {
 }
 
 func TestClaimIsRateLimited(t *testing.T) {
+	t.Parallel()
 	srv, st, _, _, _ := tenantAdminFixture(t)
 	for i := 0; i < 5; i++ {
 		w := httptest.NewRecorder()
@@ -233,6 +229,7 @@ func TestClaimIsRateLimited(t *testing.T) {
 }
 
 func TestRevokedTokenIsUnauthorized(t *testing.T) {
+	t.Parallel()
 	srv, _, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	req := httptest.NewRequest("GET", "/api/organizations/"+org+"/service-tokens", nil)
@@ -261,6 +258,7 @@ func TestRevokedTokenIsUnauthorized(t *testing.T) {
 }
 
 func TestHealthzOnTheContract(t *testing.T) {
+	t.Parallel()
 	srv, _, _, _, _ := tenantAdminFixture(t)
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
@@ -287,6 +285,7 @@ func claimFrom(srv *api.Server, addr, code string) int {
 // The global claim bound holds across addresses and survives the limiter map filling up:
 // eviction of per-key windows must never reset it.
 func TestClaimGlobalLimitAcrossAddresses(t *testing.T) {
+	t.Parallel()
 	srv, _, _, _, _ := tenantAdminFixture(t)
 	addr := func(i int) string { return fmt.Sprintf("10.9.%d.%d:1", i/250, i%250) }
 	for i := 0; i < 30; i++ {
@@ -314,6 +313,7 @@ func TestClaimGlobalLimitAcrossAddresses(t *testing.T) {
 
 // A refused claim leaves a platform-scope denied row that never carries the code.
 func TestRefusedClaimIsAudited(t *testing.T) {
+	t.Parallel()
 	srv, st, _, _, _ := tenantAdminFixture(t)
 	if code := claimFrom(srv, "10.8.0.1:1", "123456"); code != http.StatusForbidden {
 		t.Fatalf("claim: %d", code)
@@ -353,6 +353,7 @@ func serviceAccess(t *testing.T, f terminalFixture) (string, store.TenantAccess)
 }
 
 func TestServiceTokenBoundedLogReadSurvivesRecheck(t *testing.T) {
+	t.Parallel()
 	f := newTerminalFixture(t)
 	token, a := serviceAccess(t, f)
 	req := httptest.NewRequest("GET", "/api/organizations/a/endpoints/"+f.ag.id+"/containers/web/logs", nil)
@@ -375,6 +376,7 @@ func TestServiceTokenBoundedLogReadSurvivesRecheck(t *testing.T) {
 
 // Inspection is an endpoint.read route; its in-flight re-check must accept a live bearer.
 func TestServiceTokenInspectionIsAllowedOrDenied(t *testing.T) {
+	t.Parallel()
 	f := inspectionFixture(t)
 	token, _ := serviceAccess(t, f)
 	response := make(chan *httptest.ResponseRecorder, 1)

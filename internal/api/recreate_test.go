@@ -75,6 +75,7 @@ func recreatePath(f terminalFixture) string {
 }
 
 func TestRecreateAcceptsANewNameWithTheOldNameConfirmed(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	w := tenantRequest(f.s, f.admin, "POST", recreatePath(f), recreateBody(directSpec("renamed-web")), true)
 	if w.Code != 202 {
@@ -221,6 +222,7 @@ func activityShows(t *testing.T, f terminalFixture, container, id string) {
 }
 
 func TestRecreateDeniedBelowOrganizationAdmin(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	token, _ := serviceAccess(t, f)
 	if w := bearer(f.s, "POST", recreatePath(f), token); w.Code != 403 {
@@ -258,6 +260,7 @@ func assertNoFrame(t *testing.T, f terminalFixture) {
 }
 
 func TestRecreateRefusesManagedContainer(t *testing.T) {
+	t.Parallel()
 	h := newPlanHost(t, append(inspecting, protocol.CapabilityContainerConfigure), "web")
 	spec := directSpec("shop-web")
 	spec.ImageID, spec.Image.Digest = h.targets[0].ImageID, ""
@@ -269,6 +272,7 @@ func TestRecreateRefusesManagedContainer(t *testing.T) {
 }
 
 func TestRecreateRefusesAnIncompleteConfiguration(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	spec := directSpec("web")
 	spec.Unsupported = []string{"env_truncated"}
@@ -277,6 +281,7 @@ func TestRecreateRefusesAnIncompleteConfiguration(t *testing.T) {
 }
 
 func TestRunRefusesTakenNamesPortsAndUnacknowledgedBinds(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	blockers(t, tenantRequest(f.s, f.admin, "POST", runPath(f), runBody(directSpec("db")), true), "name_taken")
 	spec := directSpec("fresh")
@@ -345,6 +350,7 @@ func TestRunRefusesTakenNamesPortsAndUnacknowledgedBinds(t *testing.T) {
 // The host's image is kept only when it is the image the spec names: its digest when the spec
 // keeps one, otherwise a tag equal to the reference. Anything else pulls.
 func TestDirectImageKeepsOnlyTheImageTheSpecNames(t *testing.T) {
+	t.Parallel()
 	pulled := "sha256:" + strings.Repeat("f", 64)
 	for _, tc := range []struct {
 		name              string
@@ -382,6 +388,7 @@ func TestDirectImageKeepsOnlyTheImageTheSpecNames(t *testing.T) {
 // A recreate whose spec names no image ID falls back to the target's image only when the spec
 // keeps a digest or names that ID; a cleared digest with a tag reference pulls.
 func TestRecreateImageFallback(t *testing.T) {
+	t.Parallel()
 	pulled := "sha256:" + strings.Repeat("f", 64)
 	for _, tc := range []struct {
 		name, reference, digest string
@@ -412,6 +419,7 @@ func TestRecreateImageFallback(t *testing.T) {
 
 // Making a read-only bind writable grants the container something new.
 func TestRecreateNeedsAcknowledgementToMakeABindWritable(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	spec := directSpec("web")
 	spec.Mounts[0].ReadOnly = false
@@ -423,6 +431,7 @@ func TestRecreateNeedsAcknowledgementToMakeABindWritable(t *testing.T) {
 
 // An old bind covers a new one only at the same target: the agent's rule.
 func TestRecreateNeedsAcknowledgementToMoveABind(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	spec := directSpec("web")
 	spec.Mounts[0].Target = "/elsewhere"
@@ -432,6 +441,7 @@ func TestRecreateNeedsAcknowledgementToMoveABind(t *testing.T) {
 
 // I8: host-level settings need KY_CONTAINER_ALLOW_PRIVILEGED; a plain spec never does.
 func TestDirectCommandsGateHostLevelSettings(t *testing.T) {
+	t.Parallel()
 	for name, set := range map[string]func(*protocol.ContainerConfiguration){
 		"privileged": func(s *protocol.ContainerConfiguration) { s.Privileged = true },
 		"devices": func(s *protocol.ContainerConfiguration) {
@@ -467,6 +477,7 @@ func TestDirectCommandsGateHostLevelSettings(t *testing.T) {
 // The host's or another container's namespace is a network mode, never an attachment: an
 // attachment named so is refused before the host-level gate, with the opt-in or without.
 func TestDirectCommandsRefuseANamespaceAttachment(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"host", "container:" + strings.Repeat("a", 64)} {
 		for _, allow := range []bool{false, true} {
 			f := directFixture(t, directCaps)
@@ -490,6 +501,7 @@ func (r *countingResolver) Head(context.Context, registry.Reference, *registry.C
 
 // A request the store would refuse spends no registry call.
 func TestRefusedRunSpendsNoRegistryCall(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	resolver := &countingResolver{}
 	api.SetDigestResolverForTest(f.s, resolver)
@@ -521,6 +533,7 @@ func (r fixedResolver) Head(context.Context, registry.Reference, *registry.Crede
 
 // A spec without a digest is pulled at the registry's current digest, under the plan's rules.
 func TestRunPullsTheReferenceAtTheRegistryDigest(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	spec := directSpec("fresh")
 	spec.Image, spec.ImageID, spec.Ports, spec.Mounts = protocol.ImagePull{Reference: "ghcr.io/acme/web:2"}, "", []protocol.Port{}, []protocol.Mount{}
@@ -554,6 +567,7 @@ func TestRunPullsTheReferenceAtTheRegistryDigest(t *testing.T) {
 }
 
 func TestRecreateOnAnOfflineEndpoint(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	f.ag.conn.CloseNow()
 	waitFor(t, func() bool { return !f.s.Connected(f.ag.id) })
@@ -563,6 +577,7 @@ func TestRecreateOnAnOfflineEndpoint(t *testing.T) {
 }
 
 func TestDirectCommandsNeedCapabilities(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, []string{protocol.CapabilityDeploymentApply, protocol.CapabilityContainerInspect})
 	if w := tenantRequest(f.s, f.admin, "POST", recreatePath(f), recreateBody(directSpec("web")), true); w.Code != 501 {
 		t.Fatalf("no configure capability: %d %s", w.Code, w.Body.String())

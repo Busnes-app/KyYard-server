@@ -15,6 +15,7 @@ import (
 
 // Retention is enforced from stored timestamps in bounded batches.
 func TestPruneRemovesExpiredSamplesInBatches(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -50,6 +51,7 @@ func TestPruneRemovesExpiredSamplesInBatches(t *testing.T) {
 // Whatever an agent sends, a container gains at most one row per cadence and an endpoint
 // never exceeds its row ceiling; a frame that would breach it is refused.
 func TestSamplesBoundedPerContainer(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -114,6 +116,7 @@ func TestSamplesBoundedPerContainer(t *testing.T) {
 // Ingest cost follows the frame, not the stored set: at the row ceiling, a thousand frames
 // naming a container that already has a fresh row cost one primary-key seek each.
 func TestSamplesIngestCostIsBounded(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -168,6 +171,7 @@ func TestSamplesIngestCostIsBounded(t *testing.T) {
 // Under pressure the raw window closes as well as the door: refusing new writes alone never
 // gives space back, and the point of the budget is to recover, not merely to stop growing.
 func TestPressureShortensTheRawWindow(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -218,6 +222,7 @@ func TestPressureShortensTheRawWindow(t *testing.T) {
 
 // The budget is measured, not assumed: a real database reports real bytes.
 func TestUsageReportsBytesAndBudget(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	used, err := st.Usage(context.Background())
 	if err != nil {
@@ -234,6 +239,7 @@ func TestUsageReportsBytesAndBudget(t *testing.T) {
 // Pressure has to be a state the system can leave. If it could only ever rise, one busy day
 // would refuse telemetry for every tenant until an operator intervened, with no way back.
 func TestPressureClearsAfterPruning(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cfg := testdb.DatabaseConfig(t)
 	// A budget the schema alone exceeds could never clear, and should not: the budget is set
@@ -318,6 +324,7 @@ func TestPressureClearsAfterPruning(t *testing.T) {
 // never refused, so if it alone could pin the level, dropping every metric on the fleet would
 // never lift it again.
 func TestPressureClearsWhenRetentionCannotReclaim(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cfg := testdb.DatabaseConfig(t)
 	baseline, err := Open(ctx, cfg)
@@ -369,6 +376,7 @@ func TestPressureClearsWhenRetentionCannotReclaim(t *testing.T) {
 // An hour's summary must say what the hour held, keep "no data" distinct from zero, and be
 // safe to compute twice: the loop runs it every minute over hours that still have raw rows.
 func TestRollUpSummarisesEndedHours(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -467,6 +475,7 @@ func TestRollUpSummarisesEndedHours(t *testing.T) {
 // minute. A recompute from the survivors must not replace the summary, or what outlives the
 // raw rows describes the last minute of the hour rather than the hour.
 func TestErodedHoursDoNotOverwriteTheirSummary(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -567,6 +576,7 @@ func TestErodedHoursDoNotOverwriteTheirSummary(t *testing.T) {
 // Summaries must give space back under pressure like the raw window does, or they become the
 // one telemetry retention cannot reclaim.
 func TestPressureShortensTheRollupWindow(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

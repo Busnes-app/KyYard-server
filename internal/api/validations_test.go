@@ -227,6 +227,7 @@ func (v *validationHost) pauseRows(t *testing.T) int {
 }
 
 func TestValidationRecordsAHealthyUpdate(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	got := v.validation(t, id)
@@ -263,6 +264,7 @@ func TestValidationRecordsAHealthyUpdate(t *testing.T) {
 // An unhealthy update is rolled back to the prior apply's image, pinned by ID, as the policy's
 // creator; the policy pauses with one audit row (Review Focus 1).
 func TestValidationRollsBackAnUnhealthyUpdate(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -294,6 +296,7 @@ func TestValidationRollsBackAnUnhealthyUpdate(t *testing.T) {
 }
 
 func TestValidationStopsWhenThePriorImagesAreGone(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -313,6 +316,7 @@ func TestValidationStopsWhenThePriorImagesAreGone(t *testing.T) {
 
 // A manual apply gets its verdict and nothing else.
 func TestValidationOfAManualApplyOnlyRecords(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(priorContainer, health("unhealthy"))
 	v.at(t, v.prior, afterGrace)
@@ -327,6 +331,7 @@ func TestValidationOfAManualApplyOnlyRecords(t *testing.T) {
 
 // An agent offline at the baseline is waited for: back before the window's end, the window runs.
 func TestValidationWaitsForAnOfflineHost(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	v.sock.conn.CloseNow()
@@ -351,6 +356,7 @@ func TestValidationWaitsForAnOfflineHost(t *testing.T) {
 
 // Offline for the whole window, and its grace after, is unverifiable.
 func TestValidationOfAnOfflineHostIsUnverifiable(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	v.sock.conn.CloseNow()
@@ -373,6 +379,7 @@ func TestValidationOfAnOfflineHostIsUnverifiable(t *testing.T) {
 // Offline through the window and back just after it: no baseline is taken so late, since the next
 // poll would judge the whole window healthy from it.
 func TestValidationWithNoBaselineByTheWindowsEndIsUnverifiable(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	v.disconnect(t)
@@ -392,6 +399,7 @@ func TestValidationWithNoBaselineByTheWindowsEndIsUnverifiable(t *testing.T) {
 // A policy run that fails after planning names its plan; an admin who applies that plan later
 // makes a manual apply: validated, never rolled back.
 func TestValidationOfAFailedRunsPlanAppliedByHandIsManual(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	v.faulty().refuseApply.Store(true)
@@ -427,6 +435,7 @@ func TestValidationOfAFailedRunsPlanAppliedByHandIsManual(t *testing.T) {
 }
 
 func TestValidationWithoutTheHealthCapabilityIsUnverifiable(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	if err := v.st.Tenancy().SetEndpointCapabilities(context.Background(), v.ag.id, policyCaps); err != nil {
@@ -439,6 +448,7 @@ func TestValidationWithoutTheHealthCapabilityIsUnverifiable(t *testing.T) {
 }
 
 func TestValidationOfAnInvalidInspectionIsUnverifiable(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, func(*protocol.ContainerInspection) error { return api.ErrInspectionInvalidForTest })
 	id, _ := v.automate(t)
@@ -454,6 +464,7 @@ func TestValidationOfAnInvalidInspectionIsUnverifiable(t *testing.T) {
 // Over the real socket the loop's grant names the system actor in the wire's identifier form, and
 // a health agent's answer becomes the baseline.
 func TestValidationInspectsOverTheAgentSocketAsTheSystem(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	api.SetPlanInspectorForTest(v.s, nil)
 	start := v.validation(t, v.prior).StartedAt
@@ -479,6 +490,7 @@ func TestValidationInspectsOverTheAgentSocketAsTheSystem(t *testing.T) {
 
 // A restart mid-window resumes the window; a rollback already dispatched is never sent again.
 func TestValidationResumesAfterARestart(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	v.at(t, id, afterGrace)
@@ -495,6 +507,7 @@ func TestValidationResumesAfterARestart(t *testing.T) {
 }
 
 func TestValidationNeverDispatchesARollbackTwice(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -516,6 +529,7 @@ func TestValidationNeverDispatchesARollbackTwice(t *testing.T) {
 
 // Shutdown waits for a rollback in flight: done closes only once its frame is sent and recorded.
 func TestRunValidationsWaitsForAnInFlightRollback(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	entered, gate := make(chan struct{}, 1), make(chan struct{})
 	var calls atomic.Int32
@@ -558,6 +572,7 @@ func TestRunValidationsWaitsForAnInFlightRollback(t *testing.T) {
 
 // Review Focus 2: a rollback's own failed validation is recorded and changes nothing else.
 func TestValidationNeverRollsBackARollback(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -583,6 +598,7 @@ func TestValidationNeverRollsBackARollback(t *testing.T) {
 
 // Review Focus 3: a manual apply inside an automated window makes the automated one changed.
 func TestValidationOfAnUpdateReplacedByAManualApply(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -605,6 +621,7 @@ func TestValidationOfAnUpdateReplacedByAManualApply(t *testing.T) {
 
 // Review Focus 4: a new connection mid-window carries on the same window.
 func TestValidationSurvivesAnAgentReconnect(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	v.at(t, id, afterGrace)
@@ -623,6 +640,7 @@ func TestValidationSurvivesAnAgentReconnect(t *testing.T) {
 
 // Review Focus 5: with the policy or the adoption gone mid-window, a verdict and nothing else.
 func TestValidationWhenThePolicyOrTheAdoptionGoes(t *testing.T) {
+	t.Parallel()
 	t.Run("policy deleted", func(t *testing.T) {
 		v := newValidationHost(t)
 		v.obs.on(newContainer, health("unhealthy"))
@@ -660,6 +678,7 @@ func TestValidationWhenThePolicyOrTheAdoptionGoes(t *testing.T) {
 // A verdict recorded before a restart with its rollback decision still owed is decided on the next
 // tick.
 func TestValidationDecidesARollbackOwedFromBeforeARestart(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	id, _ := v.automate(t)
 	if decide, err := v.st.Tenancy().FinishValidation(context.Background(), id, store.VerdictUnhealthy, "web"); err != nil || !decide {
@@ -753,6 +772,7 @@ func (v *validationHost) deploymentState(t *testing.T, id string) string {
 // A rollback whose outcome write failed is decided on a later tick from its deployment's state:
 // waiting while it applies, then applied, and the policy pauses once.
 func TestValidationDecidesARollbackWhoseOutcomeWriteFailed(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -783,6 +803,7 @@ func TestValidationDecidesARollbackWhoseOutcomeWriteFailed(t *testing.T) {
 // A policy run that cannot name its deployment on the run fails it unsent: the run's record never
 // hides what it sent.
 func TestPolicyRunThatCannotNameItsDeploymentSendsNothing(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.faulty().failAttach.Store(true)
 	v.do(t, "PUT", "/api/organizations/a/registry-policy", `{"anonymous_pull_enabled":true}`, 204)
@@ -802,6 +823,7 @@ func TestPolicyRunThatCannotNameItsDeploymentSendsNothing(t *testing.T) {
 // Every way a due rollback can fail is recorded as failed with its code, and the policy pauses
 // with the matching sentence.
 func TestValidationRollbackFailures(t *testing.T) {
+	t.Parallel()
 	check := func(t *testing.T, v *validationHost, id, detail string, named bool, deployments int) {
 		t.Helper()
 		got := v.validation(t, id)
@@ -862,6 +884,7 @@ func TestValidationRollbackFailures(t *testing.T) {
 // Deployment detail, the deployment list and the policy's runs carry the validation without its
 // baseline; a deployment still applying carries none.
 func TestValidationJSON(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	v.obs.on(newContainer, health("unhealthy"))
 	id, _ := v.automate(t)
@@ -953,6 +976,7 @@ func (v *validationHost) flood(t *testing.T, deployment, image string, n int) {
 // MaxPendingValidations, every row older than this one, neither crowds this organization out of
 // the pending read nor delays its polls, and runs one inspection at a time, two rows per tick.
 func TestValidationIsNotHeldUpByAnotherOrganizationsStalledBacklog(t *testing.T) {
+	t.Parallel()
 	v := newValidationHost(t)
 	served := make(chan struct{}, 8)
 	v.obs.on(newContainer, func(*protocol.ContainerInspection) error { served <- struct{}{}; return nil })

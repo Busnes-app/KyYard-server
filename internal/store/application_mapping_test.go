@@ -30,6 +30,7 @@ func mappingRequest(m *ApplicationMapping) MappingRequest {
 	return MappingRequest{InstanceID: m.InstanceID, Version: m.Version, Digest: m.Preview.Digest, Confirm: m.Preview.Project, Bindings: map[string]string{"web": m.Preview.Containers[0].ID}}
 }
 func TestApplicationMappingPreconditions(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := mappingFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -111,6 +112,7 @@ func TestApplicationMappingPreconditions(t *testing.T) {
 	}
 }
 func TestApplicationMappingRefusalsAndAtomicity(t *testing.T) {
+	t.Parallel()
 	st, a, app, endpoint, snapshot, m := mappingFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -163,6 +165,7 @@ func TestApplicationMappingRefusalsAndAtomicity(t *testing.T) {
 
 // A running deployment rebinds the resources it replaces, so the mapping waits for it.
 func TestApplicationMappingRefusedWhileApplying(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m, d, key := applyFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()
@@ -179,6 +182,7 @@ func TestApplicationMappingRefusedWhileApplying(t *testing.T) {
 }
 
 func TestApplicationMappingConcurrentAdministrators(t *testing.T) {
+	t.Parallel()
 	st, a, app, _, _, m := mappingFixture(t)
 	ctx := context.Background()
 	ts := st.Tenancy()

@@ -154,7 +154,7 @@ jobs:
       - name: Strong-key profile (SQLite)
         env:
           GODEBUG: fips140=on
-        run: go test -race -timeout 20m -count=1 ./...
+        run: go test -timeout 20m -count=1 ./...
 
   # The required SQLite check: green only when both legs, and the real Docker
   # regressions that moved to smoke, are.
@@ -167,18 +167,11 @@ jobs:
     steps:
       - run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}" = true
 
-  postgres-legs:
-    name: Go PostgreSQL (${{ matrix.profile }})
+  postgres:
+    name: Go tests (PostgreSQL)
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - profile: default
-          - profile: strong-key profile
-            godebug: fips140=on
     services:
       postgres:
         image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
@@ -188,6 +181,8 @@ jobs:
           POSTGRES_DB: ci_test
         ports: ["5432:5432"]
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=2g
+          --shm-size=256m
           --health-cmd "pg_isready -U ci"
           --health-interval 5s
           --health-timeout 5s
@@ -199,28 +194,37 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # Only packages whose test binaries import internal/testdb exercise PostgreSQL;
+      # everything else runs on SQLite in the Go jobs.
+      - name: Discover PostgreSQL test packages
+        id: pg-pkgs
+        run: |
+          set -euo pipefail
+          mapfile -t pkgs < <(go list -test -f '{{if .ForTest}}{{.ForTest}} {{.ImportPath}} {{.Deps}}{{end}}' ./... | awk '/internal\/testdb/ { print $1 }' | sort -u)
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no PostgreSQL test packages found" >&2; exit 1; }
+          printf 'PostgreSQL test packages (%d):\n' "${#pkgs[@]}"
+          printf '  %s\n' "${pkgs[@]}"
+          printf 'pkgs=%s\n' "${pkgs[*]}" >> "$GITHUB_OUTPUT"
+
       # Same suite, real Postgres: each test gets its own schema (internal/testdb).
       - name: Tests against PostgreSQL
-        if: matrix.profile == 'default'
         env:
           KY_TEST_POSTGRES_DSN: postgres://ci:ci@127.0.0.1:5432/ci_test?sslmode=disable
-        run: go test -race -timeout 20m -count=1 ./...
+          PG_PKGS: ${{ steps.pg-pkgs.outputs.pkgs }}
+        run: |
+          set -euo pipefail
+          read -ra pkgs <<< "$PG_PKGS"
+          go test -race -parallel 4 -timeout 20m -count=1 "${pkgs[@]}"
 
       - name: Strong-key profile (PostgreSQL)
-        if: matrix.godebug
         env:
           KY_TEST_POSTGRES_DSN: postgres://ci:ci@127.0.0.1:5432/ci_test?sslmode=disable
-          GODEBUG: ${{ matrix.godebug }}
-        run: go test -race -timeout 20m -count=1 ./...
-
-  postgres:
-    name: Go tests (PostgreSQL)
-    needs: postgres-legs
-    if: (always()) && github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - run: test "${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}" = true
+          GODEBUG: fips140=on
+          PG_PKGS: ${{ steps.pg-pkgs.outputs.pkgs }}
+        run: |
+          set -euo pipefail
+          read -ra pkgs <<< "$PG_PKGS"
+          go test -parallel 4 -timeout 20m -count=1 "${pkgs[@]}"
 
   web:
     name: Frontend typecheck & build
@@ -261,9 +265,16 @@ jobs:
 
   browser:
     name: Browser regressions (desktop & phone)
-    needs: web
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Chromium and its system libraries come baked into the image, avoiding a
+    # slow apt mirror. The tag must match @playwright/test in tests/browser/package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      # The runner's uid, which owns the checkout; as root, git refuses it and
+      # go build cannot stamp VCS info.
+      options: --user 1001
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -278,8 +289,6 @@ jobs:
       - run: npm ci
         working-directory: tests/browser
       - run: npm audit --audit-level=high
-        working-directory: tests/browser
-      - run: npx playwright install --with-deps chromium
         working-directory: tests/browser
       - run: npm test
         working-directory: tests/browser
@@ -453,7 +462,7 @@ jobs:
         with:
           name: tested-image
           path: tested-image.tar.gz
-          retention-days: 1
+          retention-days: 7
 
   # Publishes the image CI tested: pushes or manual dispatches on master, only
   # after every job passed, and with no checkout and no build of its own, so

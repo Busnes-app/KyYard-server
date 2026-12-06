@@ -9,6 +9,7 @@ import (
 )
 
 func TestSSOLinkKeepsLocalAccountAndRefusesStaleProof(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	u := &store.User{ID: "local", Username: "admin", PasswordHash: "old", Role: "admin", Status: "active", SSOProvider: "local"}
@@ -53,6 +54,7 @@ func TestSSOLinkKeepsLocalAccountAndRefusesStaleProof(t *testing.T) {
 }
 
 func TestSSOIdentityHasOneOwnerAcrossConcurrentLinks(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	for _, id := range []string{"one", "two"} {
@@ -84,6 +86,7 @@ func TestSSOIdentityHasOneOwnerAcrossConcurrentLinks(t *testing.T) {
 // A provider sign-in that resolved the account before an unlink cannot get a session after it:
 // the session write rechecks the link under the same user-row lock as UnlinkSSO.
 func TestNoProviderSessionAfterUnlink(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := newTestStore(t)
 	u := &store.User{ID: "local", Username: "carol", PasswordHash: "hash", Role: "user", Status: "active", SSOProvider: "local"}

@@ -12,6 +12,7 @@ import (
 // A back-channel logout removes the pending MFA transactions of the logins it ends, not
 // just the sessions, so no second factor can complete them.
 func TestSSOLogoutEndsPendingMFAChallenges(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	if err := st.Users().CreateUser(ctx, &User{ID: "ext", Username: "ext", Role: "user", Status: "active", SSOProvider: "idp_a", SSOSubject: "sub-1"}); err != nil {
@@ -62,6 +63,7 @@ func TestSSOLogoutEndsPendingMFAChallenges(t *testing.T) {
 // Sessions from before migration 46 carry no provider login, so no logout could reach them:
 // the upgrade ends those that may have come from a provider, and only once.
 func TestBackchannelMigrationEndsUnboundSSOSessions(t *testing.T) {
+	t.Parallel()
 	st, _ := tenantAtomicStore(t)
 	ctx := context.Background()
 	for _, u := range []*User{

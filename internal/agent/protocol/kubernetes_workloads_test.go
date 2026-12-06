@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseWorkloadRef(t *testing.T) {
+	t.Parallel()
 	r, err := ParseWorkloadRef("shop/deployment/web")
 	if err != nil || r != (WorkloadRef{Namespace: "shop", Kind: WorkloadDeployment, Name: "web"}) || r.String() != "shop/deployment/web" {
 		t.Fatalf("%+v %v", r, err)
@@ -39,6 +40,7 @@ func TestParseWorkloadRef(t *testing.T) {
 
 // The inspection shape (UID, no kind) keeps its wire form; the object shape carries a kind.
 func TestWorkloadRefShapes(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(workloadTarget().Workload)
 	if string(raw) != `{"namespace":"shop","name":"shop-web","uid":"`+testWorkloadUID+`"}` {
 		t.Fatalf("inspection ref wire changed: %s", raw)
@@ -89,6 +91,7 @@ func validWorkloadConfiguration() WorkloadConfiguration {
 }
 
 func TestWorkloadConfigurationValid(t *testing.T) {
+	t.Parallel()
 	c := validWorkloadConfiguration()
 	if err := c.Validate(c.Target, time.Now()); err != nil {
 		t.Fatal(err)
@@ -101,6 +104,7 @@ func TestWorkloadConfigurationValid(t *testing.T) {
 }
 
 func TestWorkloadConfigurationRefusals(t *testing.T) {
+	t.Parallel()
 	over := int32(MaxWorkloadReplicas + 1)
 	negative := int32(-1)
 	for name, change := range map[string]func(*WorkloadConfiguration){
@@ -162,6 +166,7 @@ func TestWorkloadConfigurationRefusals(t *testing.T) {
 }
 
 func TestWorkloadQuantities(t *testing.T) {
+	t.Parallel()
 	for _, q := range []string{"", "1.5Gi", "250m", "1", "128974848", "129e6", "123Mi", ".5"} {
 		if !validQuantity(q) {
 			t.Error("refused", q)
@@ -175,6 +180,7 @@ func TestWorkloadQuantities(t *testing.T) {
 }
 
 func TestWorkloadUnsupportedCodes(t *testing.T) {
+	t.Parallel()
 	c := validWorkloadConfiguration()
 	c.Unsupported = []string{"env_field_ref", "resources_extended"}
 	if err := c.Validate(c.Target, time.Now()); err != nil {
@@ -189,6 +195,7 @@ func validWorkloadApply(now time.Time) WorkloadApply {
 }
 
 func TestWorkloadApplyBounds(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := validWorkloadApply(now)
 	if err := a.Validate(now); err != nil {
@@ -230,6 +237,7 @@ func TestWorkloadApplyBounds(t *testing.T) {
 
 // An apply is answered by a DeploymentResult for the one service "workload".
 func TestWorkloadApplyResultSteps(t *testing.T) {
+	t.Parallel()
 	r := DeploymentResult{Deployment: validWorkloadApply(time.Now()).Request, Outcome: OutcomeFailed, Code: ResultStepFailed, Steps: []DeploymentStep{
 		{Service: WorkloadApplyService, Step: StepPrecondition, Outcome: OutcomeSucceeded},
 		{Service: WorkloadApplyService, Step: StepApply, Outcome: OutcomeSucceeded},
@@ -247,6 +255,7 @@ func TestWorkloadApplyResultSteps(t *testing.T) {
 }
 
 func TestWorkloadConfigurationResult(t *testing.T) {
+	t.Parallel()
 	c, w := validConfiguration(), validWorkloadConfiguration()
 	if err := (ConfigurationResult{Request: "r1", Status: "ok", Workload: &w}).Validate(); err != nil {
 		t.Fatal(err)
@@ -264,6 +273,7 @@ func TestWorkloadConfigurationResult(t *testing.T) {
 }
 
 func TestExpectationReplicasIsAdditive(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(Expectation{ImageDigest: "sha256:" + strings.Repeat("a", 64), State: "running"})
 	if string(raw) != `{"image_digest":"sha256:`+strings.Repeat("a", 64)+`","state":"running"}` {
 		t.Fatalf("expectation wire changed: %s", raw)
@@ -284,6 +294,7 @@ func TestExpectationReplicasIsAdditive(t *testing.T) {
 }
 
 func TestWorkloadVocabulary(t *testing.T) {
+	t.Parallel()
 	if ActionWorkloadRestart != "workload.restart" || ActionWorkloadScale != "workload.scale" || ActionWorkloadDelete != "workload.delete" || ActionPodDelete != "pod.delete" ||
 		CapabilityKubernetesWorkloads != "kubernetes.workloads" || CapabilityKubernetesWorkloadsRun != "kubernetes.workloads.run" || CapabilityPodExec != "pod.exec" || TypeWorkloadApply != "workload.apply" || MaxWorkloadApplyBytes != 128<<10 {
 		t.Fatal("the wire vocabulary changed")
@@ -294,6 +305,7 @@ func TestWorkloadVocabulary(t *testing.T) {
 }
 
 func TestPodUIDIsAdditive(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(Pod{Namespace: "shop", Name: "web"})
 	if strings.Contains(string(raw), "uid") {
 		t.Fatalf("pod without a uid grew a key: %s", raw)
@@ -306,6 +318,7 @@ func TestPodUIDIsAdditive(t *testing.T) {
 
 // An edit frame's wire is unchanged by the create flag: this golden was captured before it.
 func TestWorkloadApplyEditWireIsUnchanged(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
 	one := int32(1)
 	spec := WorkloadConfiguration{Target: WorkloadRef{Namespace: "shop", Kind: WorkloadDeployment, Name: "web"}, ResourceVersion: "41", Replicas: &one, Strategy: "RollingUpdate",
@@ -326,6 +339,7 @@ func validWorkloadCreate(now time.Time) WorkloadApply {
 }
 
 func TestWorkloadCreateBounds(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := validWorkloadCreate(now)
 	if err := a.Validate(now); err != nil {
@@ -374,6 +388,7 @@ func TestWorkloadCreateBounds(t *testing.T) {
 
 // A create is answered with precondition, create and rollout steps.
 func TestWorkloadCreateResultSteps(t *testing.T) {
+	t.Parallel()
 	r := DeploymentResult{Deployment: validWorkloadCreate(time.Now()).Request, Outcome: OutcomeDenied, Code: ResultStepFailed, Steps: []DeploymentStep{
 		{Service: WorkloadApplyService, Step: StepPrecondition, Outcome: OutcomeSucceeded},
 		{Service: WorkloadApplyService, Step: StepCreate, Outcome: OutcomeDenied, Code: "name_taken", Detail: "Deployment/web"},
@@ -386,6 +401,7 @@ func TestWorkloadCreateResultSteps(t *testing.T) {
 
 // A workload refusal names its field as a FieldError; the text is the wire's, unchanged.
 func TestWorkloadRefusalNamesItsField(t *testing.T) {
+	t.Parallel()
 	c := validWorkloadConfiguration()
 	over := int32(MaxWorkloadReplicas + 1)
 	c.Replicas = &over

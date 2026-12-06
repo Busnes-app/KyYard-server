@@ -14,6 +14,7 @@ import (
 )
 
 func TestInventoryRefreshIsScopedAndWaitsForANewerReport(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, []string{protocol.CapabilityInventoryRefresh})
 	path := "/api/organizations/a/endpoints/" + f.ag.id + "/inventory/refresh"
 	if w := tenantRequest(f.s, f.admin, "POST", path, "", false); w.Code != 403 {
@@ -51,6 +52,7 @@ func TestInventoryRefreshIsScopedAndWaitsForANewerReport(t *testing.T) {
 
 // Refusals spend no refresh budget: the seventh request to an older agent is still told why.
 func TestInventoryRefreshRefusesAnOlderAgent(t *testing.T) {
+	t.Parallel()
 	f := directFixture(t, directCaps)
 	for i := range 8 {
 		if w := tenantRequest(f.s, f.admin, "POST", "/api/organizations/a/endpoints/"+f.ag.id+"/inventory/refresh", "", true); w.Code != 501 {
@@ -60,6 +62,7 @@ func TestInventoryRefreshRefusesAnOlderAgent(t *testing.T) {
 }
 
 func TestServiceTokenCannotRefreshInventory(t *testing.T) {
+	t.Parallel()
 	srv, st, cookie, csrf, org := tenantAdminFixture(t)
 	token := pairAndClaim(t, srv, cookie, csrf, org)
 	if w := bearer(srv, "POST", "/api/organizations/"+org+"/endpoints/ep_none/inventory/refresh", token); w.Code != http.StatusForbidden {

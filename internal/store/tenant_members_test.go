@@ -9,6 +9,7 @@ import (
 )
 
 func TestMembershipManagementIsScopedAndGuarded(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, a := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -105,6 +106,7 @@ func TestMembershipManagementIsScopedAndGuarded(t *testing.T) {
 }
 
 func TestListMemberOrganizationsIsOwnActiveOnly(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, _ := setupTenantAccess(t)
 	ts := st.Tenancy()
@@ -124,6 +126,7 @@ func TestListMemberOrganizationsIsOwnActiveOnly(t *testing.T) {
 }
 
 func TestAddingAnUnseenUserLooksLikeAnUnknownOne(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, platform := setupTenantAccess(t)
 	ts := st.Tenancy()

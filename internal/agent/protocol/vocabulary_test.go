@@ -13,6 +13,7 @@ import (
 // The web's step-code and unsupported-code tables are checked against this vocabulary through
 // a generated fixture. KY_UPDATE_FIXTURES=1 rewrites it.
 func TestWebVocabularyFixture(t *testing.T) {
+	t.Parallel()
 	want, err := json.MarshalIndent(map[string][]string{"step_codes": slices.Sorted(maps.Keys(stepCodes)), "unsupported_codes": UnsupportedCodes}, "", "  ")
 	if err != nil {
 		t.Fatal(err)

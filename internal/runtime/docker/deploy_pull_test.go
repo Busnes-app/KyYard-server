@@ -19,6 +19,7 @@ func pulledService(reference string) protocol.DeploymentService {
 }
 
 func TestDeployPullsThePinnedDigest(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.newStates = []string{healthy}
 	req := request(pulledService("ghcr.io/org/app"))
@@ -82,6 +83,7 @@ func TestDeployPullsThePinnedDigest(t *testing.T) {
 
 // The daemon reports a Docker Hub image under its short name; the digest must still be byte-equal.
 func TestDeployPullVerifiesDockerHubSpelling(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		digests []string
 		outcome string
@@ -110,6 +112,7 @@ func TestDeployPullVerifiesDockerHubSpelling(t *testing.T) {
 // A failed pull ends the run before any container is touched, with a fixed detail: the daemon's
 // text and the credential never reach the result.
 func TestDeployPullFailuresTouchNothing(t *testing.T) {
+	t.Parallel()
 	const daemonText = "daemon-text-canary"
 	for name, tc := range map[string]struct {
 		mutate func(*fakeDeployEngine)
@@ -166,6 +169,7 @@ func TestDeployPullFailuresTouchNothing(t *testing.T) {
 // All pulls run before any replacement: a second service's refused pull leaves the first
 // service's container untouched although its own pull succeeded.
 func TestDeploySecondPullFailureTouchesNothing(t *testing.T) {
+	t.Parallel()
 	f := newFakeDeployEngine(t)
 	f.pullStatusFor = map[string]int{"ghcr.io/org/db": 401}
 	db := pulledService("ghcr.io/org/db")
@@ -191,6 +195,7 @@ func TestDeploySecondPullFailureTouchesNothing(t *testing.T) {
 // A pull that could not get callBudget inside the pull phase is refused before it is sent. The
 // phase does not reserve a replacement per service: two services get the same window as one.
 func TestDeployPullRefusedWithoutTimeToReplace(t *testing.T) {
+	t.Parallel()
 	const replace = 2*30*time.Second + 4*20*time.Second // replaceBudget
 	for name, tc := range map[string]struct {
 		services []protocol.DeploymentService

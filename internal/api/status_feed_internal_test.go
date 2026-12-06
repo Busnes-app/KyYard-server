@@ -13,6 +13,7 @@ import (
 // Each down item becomes one RSS item whose guid is its stable (opaque) key and whose link opens the
 // endpoint; names a host chose are escaped, never markup.
 func TestRSSOfDownItems(t *testing.T) {
+	t.Parallel()
 	s := &Server{config: &config.Config{}}
 	s.config.Server.AppURL = "https://yard.example/"
 	at := time.Date(2026, 10, 31, 8, 0, 0, 0, time.UTC)

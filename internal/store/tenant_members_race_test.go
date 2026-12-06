@@ -15,6 +15,7 @@ import (
 // transaction pauses after its own write so both reach the count together; the
 // organization lock makes the second wait for the first to commit instead.
 func TestLastAdminGuardSurvivesConcurrentDemotion(t *testing.T) {
+	t.Parallel()
 	st, a := tenantAtomicStore(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
