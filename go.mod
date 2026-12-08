@@ -6,8 +6,8 @@ toolchain go1.27.4
 
 require (
 	github.com/Busnes-app/ky-primitives v0.12.0
-	github.com/coder/websocket v1.8.15
-	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/coder/websocket v1.8.16
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
@@ -19,7 +19,7 @@ require (
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 	sigs.k8s.io/yaml v1.6.0
 )
 
