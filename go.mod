@@ -2,7 +2,7 @@ module github.com/Busnes-app/kyyard-server
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/Busnes-app/ky-primitives v0.13.1
