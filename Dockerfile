@@ -4,7 +4,7 @@
 # against source, embedded as is, so the image ships exactly the checked bytes. The tag must
 # match go.mod's toolchain line (CI checks); only what the build reads enters this stage.
 # Builders run on the build host and cross-compile, so an arm64 image needs no emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS backend-builder
 ARG TARGETOS=linux TARGETARCH
 ENV GOOS=$TARGETOS GOARCH=$TARGETARCH
 WORKDIR /app
@@ -27,7 +27,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
 
 # What the runtime image needs and has no shell to make: /data/backups and a kyyard entry in
 # the base image's passwd and group files (docker exec --user kyyard, su-exec's HOME).
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS dirs
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS dirs
 COPY --from=gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab /etc/passwd /etc/group /out/etc/
 RUN mkdir -p /out/data/backups \
  && echo 'kyyard:x:10001:10001::/nonexistent:/sbin/nologin' >> /out/etc/passwd \
