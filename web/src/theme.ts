@@ -1,11 +1,11 @@
 import { readChoice, saveChoice, watchChoice } from './ky-ui/theme';
-import { SYSTEM_THEME, THEME_PAIRS, applyThemeVariables, findPair, findTheme } from './ky-ui/themes';
+import { SYSTEM_THEME, pairsForBrand, applyThemeVariables, findPair, findTheme } from './ky-ui/themes';
 
 // The saved value is `system` (Busnes following the OS), a pair ID (that pair following the OS) or
 // a half ID (a fixed mode). Names and aliases saved by earlier versions resolve to their half;
 // removed palettes fall back to `system`.
 const key = 'kyyard-theme';
-export const THEME_CHOICES = THEME_PAIRS.map((pair) => ({
+export const THEME_CHOICES = pairsForBrand().map((pair) => ({
   pair,
   choices: [
     { mode: 'system', label: 'Match system', value: pair.id === 'busnes-pair' ? SYSTEM_THEME.id : pair.id },
