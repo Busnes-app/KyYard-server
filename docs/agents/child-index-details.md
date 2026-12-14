@@ -2,26 +2,26 @@
 
 - `docs/AGENTS.md` — mdBook manual, chapter ownership and documentation checks.
 
-- [tests/browser/AGENTS.md](tests/browser/AGENTS.md): Real-server Chromium regressions, disposable fixture lifecycle and test-only tooling.
+- [tests/browser/AGENTS.md](../../tests/browser/AGENTS.md): Real-server Chromium regressions, disposable fixture lifecycle and test-only tooling.
 
-- [internal/applications/AGENTS.md](internal/applications/AGENTS.md): Bounded Compose import and transient secret separation.
+- [internal/applications/AGENTS.md](../../internal/applications/AGENTS.md): Bounded Compose import and transient secret separation.
 
-- [internal/agent/AGENTS.md](internal/agent/AGENTS.md): Agent identity, enrollment, connection lifecycle and shared protocol.
-- [internal/runtime/AGENTS.md](internal/runtime/AGENTS.md): Docker and Kubernetes runtime adapters, bounded streams and exec session primitives.
-- [internal/config/AGENTS.md](internal/config/AGENTS.md): Configuration management and environment loader.
-- [internal/permissions/AGENTS.md](internal/permissions/AGENTS.md): Named actions and fixed platform/tenant permission mappings.
-- [internal/store/AGENTS.md](internal/store/AGENTS.md): Pluggable database abstraction layer (SQLite & PostgreSQL).
-- [internal/crypto/AGENTS.md](internal/crypto/AGENTS.md): Cryptographic primitives (AES-256-GCM, HMAC, SHA-256, randomness, PKCE).
-- [internal/auth/AGENTS.md](internal/auth/AGENTS.md): Authentication, MFA (TOTP), recovery codes, sessions, and CAPTCHA.
-- [internal/sso/AGENTS.md](internal/sso/AGENTS.md): Single Sign-On federation (KySignOn, OIDC, SAML 2.0).
-- [internal/backup/AGENTS.md](internal/backup/AGENTS.md): Product-side adapters over `ky-primitives/recoveryclient`: payload collection, drill checks, settings and sealer glue.
-- [internal/registry/AGENTS.md](internal/registry/AGENTS.md): Image reference parsing and the guarded registry client that resolves manifest digests.
-- [internal/migration/AGENTS.md](internal/migration/AGENTS.md): The pure Docker-to-Kubernetes migration analyzer: report format, finding, checklist and assumption vocabularies.
-- [internal/testdb/AGENTS.md](internal/testdb/AGENTS.md): Test-only isolated database provisioning (SQLite or PostgreSQL).
-- [internal/suite/AGENTS.md](internal/suite/AGENTS.md): Client for suite runner protocol v1 over the runner's Unix socket.
-- [internal/api/AGENTS.md](internal/api/AGENTS.md): HTTP REST API endpoints, routing, and middleware.
-- [internal/agentskill/AGENTS.md](internal/agentskill/AGENTS.md): The embedded SKILL.md that teaches AI agents KyYard's MCP tools.
-- [web/AGENTS.md](web/AGENTS.md): React 19 + TypeScript + Vite PWA frontend and KySecurity design system.
+- [internal/agent/AGENTS.md](../../internal/agent/AGENTS.md): Agent identity, enrollment, connection lifecycle and shared protocol.
+- [internal/runtime/AGENTS.md](../../internal/runtime/AGENTS.md): Docker and Kubernetes runtime adapters, bounded streams and exec session primitives.
+- [internal/config/AGENTS.md](../../internal/config/AGENTS.md): Configuration management and environment loader.
+- [internal/permissions/AGENTS.md](../../internal/permissions/AGENTS.md): Named actions and fixed platform/tenant permission mappings.
+- [internal/store/AGENTS.md](../../internal/store/AGENTS.md): Pluggable database abstraction layer (SQLite & PostgreSQL).
+- [internal/crypto/AGENTS.md](../../internal/crypto/AGENTS.md): Cryptographic primitives (AES-256-GCM, HMAC, SHA-256, randomness, PKCE).
+- [internal/auth/AGENTS.md](../../internal/auth/AGENTS.md): Authentication, MFA (TOTP), recovery codes, sessions, and CAPTCHA.
+- [internal/sso/AGENTS.md](../../internal/sso/AGENTS.md): Single Sign-On federation (KySignOn, OIDC, SAML 2.0).
+- [internal/backup/AGENTS.md](../../internal/backup/AGENTS.md): Product-side adapters over `ky-primitives/recoveryclient`: payload collection, drill checks, settings and sealer glue.
+- [internal/registry/AGENTS.md](../../internal/registry/AGENTS.md): Image reference parsing and the guarded registry client that resolves manifest digests.
+- [internal/migration/AGENTS.md](../../internal/migration/AGENTS.md): The pure Docker-to-Kubernetes migration analyzer: report format, finding, checklist and assumption vocabularies.
+- [internal/testdb/AGENTS.md](../../internal/testdb/AGENTS.md): Test-only isolated database provisioning (SQLite or PostgreSQL).
+- [internal/suite/AGENTS.md](../../internal/suite/AGENTS.md): Client for suite runner protocol v1 over the runner's Unix socket.
+- [internal/api/AGENTS.md](../../internal/api/AGENTS.md): HTTP REST API endpoints, routing, and middleware.
+- [internal/agentskill/AGENTS.md](../../internal/agentskill/AGENTS.md): The embedded SKILL.md that teaches AI agents KyYard's MCP tools.
+- [web/AGENTS.md](../../web/AGENTS.md): React 19 + TypeScript + Vite PWA frontend and KySecurity design system.
 
 `cmd/server` runs the server only with no argument; an argument that is not a subcommand or `help` exits 2 before configuration loads (`TestUnknownCommandStartsNothing`). `runServer` starts in this order: lock `<DataDir>/server.lock` (a second server on the data directory exits; a filesystem without locks is logged and allowed; `TestDataDirLockRefusesASecondServer`), open the store (migrations; a schema newer than the binary is refused), bootstrap the admin, `startStore` (`Tenancy().Initialize`, then `Tenancy().ReconcileAfterStart`), and only then `api.NewServer`, the local-agent, backup and prune loops and the listener. A `startStore` failure is fatal like a failed migration. `TestStartStoreSettlesInFlightCommands` proves `startStore` settles an in-flight command; that `runServer` calls it before the listener is not tested, so keep the order.
 
