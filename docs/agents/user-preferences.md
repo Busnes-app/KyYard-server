@@ -1,0 +1,21 @@
+## User Preferences
+
+- Home is a bounded fleet overview of Docker hosts and Kubernetes clusters, with useful runtime counts and direct run actions.
+- Keep image-run forms compact; accept direct Docker Compose and native Kubernetes Deployment YAML through a reviewed, confirmed run path. Container images must be runnable on a selected Kubernetes endpoint. Expose image-update hints and an explicit pull-and-recreate action.
+
+- Automatically check image updates for visible Docker container rows when opening the list; keep checks bounded and show specific registry failures.
+- Keep container lists paginated and bounded. Normal installation workflows must not require organization management; preserve authorization scope internally and explicit switching for existing multi-membership accounts.
+- Container rows are one compact line (name and image, state and health, uptime, ports, IP, CPU/memory). Image update, registry configuration, port detail and usage open in the row's detail drawer; row actions sit in a ⋯ popover menu that overlays and never reflows the table. Every container has its own page with Overview, Configuration, Logs, Terminal and Activity tabs, where the actions stay icon buttons.
+- Keep the interface coherent across the whole site: clear operational navigation, consistent Ky design patterns, readable forms and tables, and reachable controls on mobile. Prioritize interface corrections over adding more UI clutter.
+- The local Docker host connects automatically in the standard installation, without an enrollment command, separate agent container or fingerprint approval. Additional hosts retain explicit enrollment.
+- Remote-host setup is one image-pulling Docker run command with an enrollment link; do not require inspecting a server container or running a separate enrollment container.
+- Home and Endpoints are the primary navigation. Home leads with fleet summaries; native containers and workloads live on their endpoint pages. Administration stays in Settings.
+- Appearance is a Settings tab (`/settings/appearance`; the old `/appearance` opens it) with the ky-ui palette pairs (Match system / Light / Dark per pair), saved browser-locally under `kyyard-theme`. Settings holds Account and Appearance ahead of the app's own sections; there is no Appearance or Account navigation row. The sign-in screen carries the suite's compact theme picker top-right; the app header has none.
+- Support configurable OAuth 2 / OIDC providers including KyIdentity; preserve local sign-in. SCIM and phone pairing are retired from the product.
+- Existing local accounts connect SSO explicitly by proving the current KyYard password, the original session and the provider identity. Preserve the account ID, local credentials and tenant permissions; never link automatically by username or email.
+- The default one-container SQLite installation uses Docker's existing `bridge`; optional database and container-proxy profiles follow their documented network contracts.
+- Product requirement: support an operator-selected static Kubernetes Service ClusterIP for each deployed Ky service, stable across application updates and restarts. Nginx or cloudflared runs in the same cluster and uses these internal backend IPs for proxied HTTPS access. This requirement does not change the default KyYard server installation network.
+- AI agents reach KyYard over MCP at `/mcp` the way the rest of the Ky suite does (KyCalendar's design is the reference): per-agent tokens, separate from other credentials, managed by the organization administrator, Read only by default and Operator (restart, apply a pending update) by explicit choice, revoked after 90 days unused. Nothing destructive in v1 (no delete, stop, exec, volume or compose changes); every agent operation is audited; workload logs are labelled untrusted in tool output.
+- Bootstrap passwords and passwords installed by `init-admin` must be replaced before privileged use. Operator resets atomically clear MFA (TOTP and recovery codes) and revoke sessions, MFA challenges and device pairings. Untouched existing accounts are not retroactively flagged.
+
+When the user requests a durable behavior change, record it here or in the relevant child AGENTS.md
