@@ -104,6 +104,10 @@ Keep `README.md` as the concise product overview and navigation. `CHANGELOG.md` 
 - Existing keyfile validation remains unchanged. Nonempty legacy webhook HMAC inputs require 16 literal bytes at startup/use; shared TOTP requires 16 decoded bytes, and OIDC JWKS RSA moduli require 2048 actual bits through verifier-matched parsing.
 - CI runs the full SQLite suite and the `internal/testdb`-scoped PostgreSQL suite in both default (`-race`) and `GODEBUG=fips140=on` profiles, and compares seven complete synthetic Compose chains. Keep all existing fuzz, runtime, installer, image and release gates; local `make ci` uses the same 20-minute package timeout as CI.
 
+## Verification
+
+- See [`docs/agents/verification.md`](docs/agents/verification.md) for the repository checks and release gates.
+
 ## Child DOX Index
 
 - `docs/agents/user-preferences.md` — owner product decisions; read before changing product behavior.
