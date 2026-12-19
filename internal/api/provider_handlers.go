@@ -24,6 +24,45 @@ type loginAttempt struct {
 	Verifier, Nonce, BrowserHash string
 	Expires                      time.Time
 	Link                         *ssoLinkAttempt
+	// Client is the starting address's ipHasher bucket, for the per-address in-flight count.
+	Client string
+}
+
+// loginAttemptsCap bounds in-flight provider logins. Past it, and past twice the start rate
+// from one address, a new start is refused, never an in-flight one evicted.
+const loginAttemptsCap = 20000
+
+// admitLoginLocked reserves an in-flight login for client, or answers why not: 429 for a busy
+// address, 503 when every slot is taken. Caller holds loginMu. Expired logins are dropped
+// at most once a second, or every 100ms while a cap binds, so the O(n) sweep stays cheap.
+func (s *Server) admitLoginLocked(client string, now time.Time) int {
+	if s.logins == nil {
+		s.logins, s.loginCounts = map[string]loginAttempt{}, map[string]int{}
+	}
+	perClient := 2 * s.ssoStartRate
+	full := s.loginCounts[client] >= perClient || len(s.logins) >= loginAttemptsCap
+	if gap := now.Sub(s.loginsSwept); gap >= time.Second || (full && gap >= 100*time.Millisecond) {
+		s.loginsSwept = now
+		for k, v := range s.logins {
+			if now.After(v.Expires) {
+				s.dropLoginLocked(k, v)
+			}
+		}
+	}
+	switch {
+	case s.loginCounts[client] >= perClient:
+		return http.StatusTooManyRequests
+	case len(s.logins) >= loginAttemptsCap:
+		return http.StatusServiceUnavailable
+	}
+	return 0
+}
+
+func (s *Server) dropLoginLocked(state string, v loginAttempt) {
+	delete(s.logins, state)
+	if s.loginCounts[v.Client]--; s.loginCounts[v.Client] <= 0 {
+		delete(s.loginCounts, v.Client)
+	}
 }
 
 type ssoLinkAttempt struct{ UserID, SessionHash, PasswordHash string }
@@ -276,7 +315,10 @@ func (s *Server) startProviderLogin(w http.ResponseWriter, r *http.Request, link
 		s.writeError(w, 403, "Managed identities require explicit installer assignment")
 		return
 	}
-	if !s.allowAttempt("sso:"+s.limitIP(r), 10, time.Minute) {
+	// A pure start is generous per address — an office signs in from one NAT address — and
+	// what it allocates is bounded by admitLoginLocked below.
+	client := s.ipHasher.HashBucket(s.requestIP(r))
+	if !s.allowAttempt("sso:"+client, s.ssoStartRate, time.Minute) {
 		s.writeError(w, 429, "Too many sign-in attempts")
 		return
 	}
@@ -291,27 +333,19 @@ func (s *Server) startProviderLogin(w http.ResponseWriter, r *http.Request, link
 		return
 	}
 	s.loginMu.Lock()
-	if s.logins == nil {
-		s.logins = map[string]loginAttempt{}
-	}
-	for k, v := range s.logins {
-		if time.Now().After(v.Expires) {
-			delete(s.logins, k)
+	now := time.Now()
+	if code := s.admitLoginLocked(client, now); code != 0 {
+		s.loginMu.Unlock()
+		retry := "60"
+		if code == http.StatusServiceUnavailable {
+			retry = "30"
 		}
+		w.Header().Set("Retry-After", retry)
+		s.writeError(w, code, "Too many sign-ins in progress; try again shortly")
+		return
 	}
-	if len(s.logins) >= 256 {
-		// Keep memory bounded without letting abandoned attempts deny every newcomer.
-		// All attempts have the same lifetime, so the earliest expiry is the oldest.
-		oldest := ""
-		var expiry time.Time
-		for key, attempt := range s.logins {
-			if oldest == "" || attempt.Expires.Before(expiry) {
-				oldest, expiry = key, attempt.Expires
-			}
-		}
-		delete(s.logins, oldest)
-	}
-	s.logins[state] = loginAttempt{Provider: p, Verifier: verifier, Nonce: nonce, BrowserHash: crypto.SHA256Hex([]byte(browser)), Expires: time.Now().Add(5 * time.Minute), Link: link}
+	s.logins[state] = loginAttempt{Provider: p, Verifier: verifier, Nonce: nonce, BrowserHash: crypto.SHA256Hex([]byte(browser)), Expires: now.Add(5 * time.Minute), Link: link, Client: client}
+	s.loginCounts[client]++
 	s.loginMu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: "ky_sso_" + state, Value: browser, Path: "/api/sso/" + p.ID + "/callback", MaxAge: 300, HttpOnly: true, Secure: s.config.Security.CookieSecure, SameSite: http.SameSiteLaxMode})
 	if link != nil {
@@ -336,7 +370,7 @@ func (s *Server) handleProviderCallback(w http.ResponseWriter, r *http.Request) 
 	attempt, ok := s.logins[state]
 	valid := ok && attempt.Provider.ID == p.ID && time.Now().Before(attempt.Expires) && crypto.SHA256Hex([]byte(cookie.Value)) == attempt.BrowserHash
 	if valid {
-		delete(s.logins, state)
+		s.dropLoginLocked(state, attempt)
 	}
 	s.loginMu.Unlock()
 	if !valid {

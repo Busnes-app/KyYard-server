@@ -57,6 +57,24 @@ func TestCaptchaSettingsRefuseWhatIsNotEnforced(t *testing.T) {
 	}
 }
 
+func TestSSOStartPerMinute(t *testing.T) {
+	t.Setenv("KY_DATA_DIR", t.TempDir())
+	cfg, err := config.LoadFromEnv()
+	if err != nil || cfg.Security.SSOStartPerMinute != config.DefaultSSOStartPerMinute {
+		t.Fatalf("default: %v", err)
+	}
+	t.Setenv("KY_RATE_LIMIT_SSO_START_PER_MINUTE", "50")
+	if cfg, err = config.LoadFromEnv(); err != nil || cfg.Security.SSOStartPerMinute != 50 {
+		t.Fatalf("set to 50: %v", err)
+	}
+	for _, bad := range []string{"0", "-1", "lots"} {
+		t.Setenv("KY_RATE_LIMIT_SSO_START_PER_MINUTE", bad)
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestConfigLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("KY_DATA_DIR", t.TempDir())
 	t.Setenv("KY_PORT", "9090")
