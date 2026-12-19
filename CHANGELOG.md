@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
+  10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest
+  dropped to make room. Starts now allow `KY_RATE_LIMIT_SSO_START_PER_MINUTE` per IPv4 address
+  or IPv6 /64 (default 300), so an office of 200 sharing one address signs in within a minute.
+  Each address may hold at most twice that many sign-ins in progress, and the server 20,000.
+  Past either limit, new starts get 429 or 503 with `Retry-After`, and no sign-in already in
+  progress is dropped. The address is counted only as an in-memory rotating keyed hash.
+  Password sign-in limits are unchanged. Below 1 refuses to start.
+
 - **The image is distroless** (`gcr.io/distroless/static-debian12`, 101 MB, from 109 MB). It
   has no shell, `cat`, `stat`, `apk` or `su-exec`. The entrypoint `/app/docker-entrypoint.sh` is
   now a static Go program (`cmd/entrypoint`) that does what the shell script did: as root it

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Busnes-app/ky-primitives/health"
+	"github.com/Busnes-app/ky-primitives/iphash"
 	"github.com/Busnes-app/ky-primitives/logging"
 	"github.com/Busnes-app/ky-primitives/recoveryclient"
 	"github.com/Busnes-app/kyyard-server/internal/agent/protocol"
@@ -37,15 +38,23 @@ type Server struct {
 	providersMu sync.Mutex
 	loginMu     sync.Mutex
 	logins      map[string]loginAttempt
-	config      *config.Config
-	store       store.Store
-	sessions    *auth.SessionManager
-	kysignon    *sso.KySignOnClient
-	saml        *sso.SAMLServiceProvider
-	recovery    recoveryClient
-	mux         *http.ServeMux
-	attemptsMu  sync.Mutex
-	attempts    map[string]attemptWindow
+	// loginCounts is in-flight logins per address bucket (ipHasher), guarded by loginMu;
+	// loginsSwept is when expired logins were last dropped.
+	loginCounts map[string]int
+	loginsSwept time.Time
+	// ssoStartRate is Security.SSOStartPerMinute (default when unset); ipHasher keys the
+	// per-address SSO start accounting by a rotating keyed hash, never the address.
+	ssoStartRate int
+	ipHasher     *iphash.Hasher
+	config       *config.Config
+	store        store.Store
+	sessions     *auth.SessionManager
+	kysignon     *sso.KySignOnClient
+	saml         *sso.SAMLServiceProvider
+	recovery     recoveryClient
+	mux          *http.ServeMux
+	attemptsMu   sync.Mutex
+	attempts     map[string]attemptWindow
 	// accounts holds windows keyed on a known account, apart from attempts, so flooding
 	// client keys cannot evict them. loginBackoff is keyed on the typed username (and device); both are
 	// guarded by attemptsMu.
@@ -196,7 +205,13 @@ func NewServer(cfg *config.Config, st store.Store) *Server {
 		panic(err)
 	}
 
+	ssoStartRate := cfg.Security.SSOStartPerMinute
+	if ssoStartRate < 1 {
+		ssoStartRate = config.DefaultSSOStartPerMinute
+	}
 	s := &Server{
+		ssoStartRate: ssoStartRate,
+		ipHasher:     iphash.New(),
 		config:       cfg,
 		store:        st,
 		sessions:     sessions,

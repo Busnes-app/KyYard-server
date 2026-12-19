@@ -80,7 +80,13 @@ type SecurityConfig struct {
 	// TrustedProxies is the parsed KY_TRUSTED_PROXIES allowlist. Only a request whose peer
 	// address falls inside it may speak for a client other than itself.
 	TrustedProxies []netip.Prefix `json:"-"`
+	// SSOStartPerMinute is KY_RATE_LIMIT_SSO_START_PER_MINUTE: the SSO sign-in starts one
+	// address (IPv4, or IPv6 /64) may begin per minute. Also sets the in-flight cap (twice it).
+	SSOStartPerMinute int `json:"sso_start_per_minute"`
 }
+
+// DefaultSSOStartPerMinute lets an office of 200 behind one NAT address sign in within a minute.
+const DefaultSSOStartPerMinute = 300
 
 // SSOConfig holds identity provider and federation parameters.
 type SSOConfig struct {
@@ -305,6 +311,15 @@ func LoadFromEnv() (*Config, error) {
 		return nil, fmt.Errorf("KY_BACKUP_KEEP: must be at least 1, got %d", backupKeep)
 	}
 
+	ssoStartPerMinute := DefaultSSOStartPerMinute
+	if raw := strings.TrimSpace(getEnv("KY_RATE_LIMIT_SSO_START_PER_MINUTE", "")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("KY_RATE_LIMIT_SSO_START_PER_MINUTE: must be a whole number of at least 1, got %q", raw)
+		}
+		ssoStartPerMinute = n
+	}
+
 	cfg := &Config{
 		Server: ServerConfig{
 			DockerSocket: localDockerSocket(),
@@ -333,6 +348,8 @@ func LoadFromEnv() (*Config, error) {
 			CookieDomain:   getEnv("KY_COOKIE_DOMAIN", ""),
 			SessionTTL:     7 * 24 * time.Hour,
 			TrustedProxies: trustedProxies,
+
+			SSOStartPerMinute: ssoStartPerMinute,
 		},
 		SSO: SSOConfig{
 			Enabled:             getEnvBool("KY_SSO_ENABLED", false),
