@@ -127,18 +127,18 @@ it('keeps a row\'s controls through a failed poll and a container added ahead', 
   try {
     const host = pollingHost();
     render(<EndpointPage org="a" endpoint="ep_1" />);
-    const group = await screen.findByRole('menu', { name: 'Actions for web' });
+    const group = await screen.findByLabelText('Actions for web', { selector: '[role=menu]' });
     const table = screen.getByRole('table');
     const api = { ...host.web, id: 'c0', name: 'api' };
     host.poll(() => json({ endpoint_id: 'ep_1', state: 'active', generation: 2, observed_at: host.now, received_at: host.now, snapshot: { ...terminalSnapshot(host.now), generation: 2, containers: [api, host.web] } }));
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     await screen.findByText('api');
     // Rows keyed by index would remount web's controls here.
-    expect(screen.getByRole('menu', { name: 'Actions for web' })).toBe(group);
+    expect(screen.getByLabelText('Actions for web', { selector: '[role=menu]' })).toBe(group);
     host.poll(() => json({ error: 'boom' }, 500));
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(screen.queryByRole('table')).toBe(table);
-    expect(screen.getByRole('menu', { name: 'Actions for web' })).toBe(group);
+    expect(screen.getByLabelText('Actions for web', { selector: '[role=menu]' })).toBe(group);
     await screen.findByText(/Last refresh failed/);
   } finally {
     vi.useRealTimers();
@@ -205,10 +205,10 @@ function stubHost(organizations: () => Promise<Response>, ep: object = endpoint)
 }
 async function terminalOffered(org: string, fetcher: ReturnType<typeof stubHost>) {
   render(<EndpointPage org={org} endpoint="ep_1" />);
-  await screen.findByRole('menu', { name: 'Actions for web' });
+  await screen.findByLabelText('Actions for web', { selector: '[role=menu]' });
   expect(fetcher).toHaveBeenCalledWith('/api/organizations');
   await new Promise((resolve) => setTimeout(resolve, 0));
-  return screen.queryByRole('menuitem', { name: 'Open terminal for web' }) !== null;
+  return screen.queryByLabelText('Open terminal for web', { selector: '[role=menuitem]' }) !== null;
 }
 it.each([['organization_admin', true], ['environment_admin', false], ['operator', false], ['developer', false], ['read_only', false], ['', false]])('offers Terminal to %s: %s', async (role, want) => {
   const fetcher = stubHost(async () => json(role ? [{ id: 'a', name: 'Team', role }] : []));
