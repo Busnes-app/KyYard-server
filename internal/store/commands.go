@@ -279,14 +279,26 @@ func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID, session 
 		return 0, err
 	}
 	defer tx.Rollback()
-	const inFlight = `endpoint_id=? AND session_id=? AND session_id<>'' AND outcome='' AND dispatched_at IS NOT NULL`
-	direct, err := t.directIDs(ctx, tx, inFlight, endpointID, session)
+	n, err := t.abandonCommandsTx(ctx, tx, endpointID, `session_id=?`, session)
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
+}
+
+// abandonCommandsTx settles as unknown the endpoint's dispatched, unanswered commands whose
+// session matches sessionFilter (never the empty session), inside the caller's audited
+// transaction. Direct commands get their outcome audit row.
+func (t *tenancyStore) abandonCommandsTx(ctx context.Context, tx *sql.Tx, endpointID, sessionFilter string, sessionArgs ...any) (int64, error) {
+	inFlight := `endpoint_id=? AND ` + sessionFilter + ` AND session_id<>'' AND outcome='' AND dispatched_at IS NOT NULL`
+	filterArgs := append([]any{endpointID}, sessionArgs...)
+	direct, err := t.directIDs(ctx, tx, inFlight, filterArgs...)
 	if err != nil {
 		return 0, err
 	}
 	now := time.Now().UTC()
 	result, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE `+inFlight),
-		protocol.OutcomeUnknown, AbandonedDetail, now, endpointID, session)
+		append([]any{protocol.OutcomeUnknown, AbandonedDetail, now}, filterArgs...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -295,8 +307,7 @@ func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID, session 
 			return 0, err
 		}
 	}
-	n, _ := result.RowsAffected()
-	return n, tx.Commit()
+	return result.RowsAffected()
 }
 
 // ReadCommand returns one command in the caller's scope.

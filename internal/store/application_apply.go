@@ -385,9 +385,19 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 		return 0, err
 	}
 	defer tx.Rollback()
+	total, err := t.systemTransitionTx(ctx, tx, filter, []any{arg}, set, setArgs, outcome, result)
+	if err != nil {
+		return 0, err
+	}
+	return total, tx.Commit()
+}
+
+// systemTransitionTx is systemTransition inside the caller's audited transaction (beginTx with
+// the audit lock), for a filter with any number of arguments.
+func (t *tenancyStore) systemTransitionTx(ctx context.Context, tx *sql.Tx, filter string, filterArgs []any, set string, setArgs []any, outcome, result string) (int64, error) {
 	type row struct{ id, org, env, app, kind, correlation string }
 	var affected []row
-	rows, err := tx.QueryContext(ctx, t.store.rebind(`SELECT id,organization_id,environment_id,application_id,kind,correlation_id FROM deployments WHERE `+filter), arg)
+	rows, err := tx.QueryContext(ctx, t.store.rebind(`SELECT id,organization_id,environment_id,application_id,kind,correlation_id FROM deployments WHERE `+filter), filterArgs...)
 	if err != nil {
 		return 0, err
 	}
@@ -408,7 +418,7 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 	now := time.Now().UTC()
 	var total int64
 	for _, r := range affected {
-		args := append(append([]any{}, setArgs...), r.id, arg)
+		args := append(append(append([]any{}, setArgs...), r.id), filterArgs...)
 		res, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET `+set+` WHERE id=? AND `+filter), args...)
 		if err != nil {
 			return 0, err
@@ -429,7 +439,7 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 		}
 		total++
 	}
-	return total, tx.Commit()
+	return total, nil
 }
 
 // auditResults maps a deployment outcome onto the audit table's result vocabulary; the

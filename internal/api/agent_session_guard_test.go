@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
@@ -328,4 +329,83 @@ func TestACommandHandedToAnEndingConnectionIsFailedNotUnknown(t *testing.T) {
 			}
 		})
 	}
+}
+
+// abandonFails refuses a connection's end its command abandon write while armed, once, and
+// then closes failed.
+type abandonFails struct {
+	store.TenancyStore
+	armed  atomic.Bool
+	failed chan struct{}
+}
+
+func (a *abandonFails) AbandonCommands(ctx context.Context, endpointID, session string) (int64, error) {
+	if a.armed.CompareAndSwap(true, false) {
+		close(a.failed)
+		return 0, errors.New("injected abandon failure")
+	}
+	return a.TenancyStore.AbandonCommands(ctx, endpointID, session)
+}
+
+type abandonFailsStore struct {
+	store.Store
+	t *abandonFails
+}
+
+func (s abandonFailsStore) Tenancy() store.TenancyStore { return s.t }
+
+// A connection whose end could not write its abandon leaves its direct command in flight, and
+// nothing else matches that session again. The agent's next connection claims the endpoint, and
+// the claim abandons the command: it reads unknown, and the next direct command is accepted
+// instead of refused as command_in_progress.
+func TestTheNextClaimAbandonsWhatAFailedEndLeftInFlight(t *testing.T) {
+	t.Parallel()
+	var faults *abandonFails
+	f := directFixtureWithStore(t, directCaps, func(st store.Store) store.Store {
+		faults = &abandonFails{TenancyStore: st.Tenancy(), failed: make(chan struct{})}
+		return abandonFailsStore{Store: st, t: faults}
+	})
+	w := tenantRequest(f.s, f.admin, "POST", recreatePath(f), recreateBody(directSpec("web")), true)
+	if w.Code != 202 {
+		t.Fatalf("recreate: %d %s", w.Code, w.Body.String())
+	}
+	var cmd store.Command
+	if err := json.Unmarshal(w.Body.Bytes(), &cmd); err != nil {
+		t.Fatal(err)
+	}
+	applyFrame(t, f)
+
+	faults.armed.Store(true)
+	f.ag.conn.CloseNow()
+	select {
+	case <-faults.failed:
+	case <-f.ctx.Done():
+		t.Fatal("the connection's end never tried its abandon")
+	}
+	read := func() store.Command {
+		t.Helper()
+		w := tenantRequest(f.s, f.admin, "GET", "/api/organizations/a/endpoints/"+f.ag.id+"/commands/"+cmd.ID, "", false)
+		var got store.Command
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+			t.Fatalf("read the command: %d %s", w.Code, w.Body.String())
+		}
+		return got
+	}
+	if read().Outcome != "" {
+		t.Fatalf("the injected failure did not leave the command in flight: %+v", read())
+	}
+
+	sock, reason := connect(t, f.ctx, f.url, f.ag.enrolled, f.ag.enrolled.priv, protocol.Version)
+	if sock == nil {
+		t.Fatalf("reconnect refused: %s", reason)
+	}
+	f.ag.conn = sock.conn
+	directHost(t, f, directCaps, uint64(time.Now().Unix())+3)
+	if got := read(); got.Outcome != protocol.OutcomeUnknown || got.Detail != store.AbandonedDetail {
+		t.Fatalf("after the reconnect the command reads %q (%s)", got.Outcome, got.Detail)
+	}
+	if w := tenantRequest(f.s, f.admin, "POST", recreatePath(f), recreateBody(directSpec("web")), true); w.Code != 202 {
+		t.Fatalf("the next direct command: %d %s", w.Code, w.Body.String())
+	}
+	applyFrame(t, f)
 }

@@ -11,8 +11,9 @@ import (
 
 // An ended connection's writes reach only what its own session claimed or took: a successor
 // that claimed the endpoint, and the commands and deployments handed to it, are not touched,
-// however late the old writes land. The agent's real result still settles a deployment
-// whichever connection delivers it.
+// however late the old writes land. The successor's claim abandons what the old session left in
+// flight, once. The agent's real result still settles a deployment whichever connection
+// delivers it.
 func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 	t.Parallel()
 	st, a, app, endpoint, _, _, d, key := applyFixture(t)
@@ -51,10 +52,17 @@ func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 	}
 	mustName(t)(ts.MarkDeploymentDispatched(ctx, d.ID, "old"))
 
-	// The successor claims the endpoint and takes a command of its own. A second dispatch mark
-	// does not move a deployment already named to a session.
+	// The successor claims the endpoint, which abandons what the old session left in flight,
+	// and takes a command of its own. A dispatch mark does not move a deployment no longer
+	// applying.
 	if err := ts.ClaimEndpointSession(ctx, endpoint, "new"); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := ts.ReadCommand(ctx, a, endpoint, oldCmd.ID); err != nil || got.Outcome != protocol.OutcomeUnknown || got.Detail != AbandonedDetail {
+		t.Fatalf("the old session's command after the claim: %+v %v", got, err)
+	}
+	if got, _ := ts.ReadDeployment(ctx, a, app.ID, d.ID); got.State != "unknown" || got.Detail != AbandonedDetail {
+		t.Fatalf("the old session's deployment after the claim: %+v", got)
 	}
 	newCmd, err := ts.CreateCommand(ctx, a, endpoint, protocol.ActionImagePull, "docker.io/library/alpine:3.23", "", protocol.Expectation{})
 	if err != nil {
@@ -67,38 +75,39 @@ func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 	}
 	mustName(t)(ts.MarkCommandDispatched(ctx, newCmd.ID, "new"))
 	if named, err := ts.MarkDeploymentDispatched(ctx, d.ID, "new"); err != nil || named {
-		t.Fatalf("a named deployment was named again: %v %v", named, err)
+		t.Fatalf("an abandoned deployment was named again: %v %v", named, err)
+	}
+	// Claiming again under the same session leaves that session's own work alone.
+	if err := ts.ClaimEndpointSession(ctx, endpoint, "new"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ts.ReadCommand(ctx, a, endpoint, newCmd.ID); err != nil || got.Outcome != "" {
+		t.Fatalf("the claim settled its own session's command: %+v %v", got, err)
 	}
 
-	// The old session's late writes.
+	// The old session's late writes find nothing left: the claim already wrote them, and the
+	// abandon is audited once.
 	if err := ts.MarkEndpointOffline(ctx, endpoint, "old"); err != nil {
 		t.Fatal(err)
 	}
 	if state() != "active" {
 		t.Fatalf("the old session demoted the successor's endpoint: %s", state())
 	}
-	if n, err := ts.AbandonCommands(ctx, endpoint, "old"); err != nil || n != 1 {
+	if n, err := ts.AbandonCommands(ctx, endpoint, "old"); err != nil || n != 0 {
 		t.Fatalf("old session's commands: %d %v", n, err)
-	}
-	if got, err := ts.ReadCommand(ctx, a, endpoint, oldCmd.ID); err != nil || got.Outcome != protocol.OutcomeUnknown {
-		t.Fatalf("the old session's command: %+v %v", got, err)
 	}
 	if got, err := ts.ReadCommand(ctx, a, endpoint, newCmd.ID); err != nil || got.Outcome != "" {
 		t.Fatalf("the old session settled the successor's command: %+v %v", got, err)
 	}
-
-	// The successor's end does not abandon a deployment the old session took.
 	if n, err := ts.AbandonDeployments(ctx, "new"); err != nil || n != 0 {
 		t.Fatalf("the successor abandoned the old session's deployment: %d %v", n, err)
 	}
-	if got, _ := ts.ReadDeployment(ctx, a, app.ID, d.ID); got.State != "applying" {
-		t.Fatalf("deployment after the successor's abandon: %+v", got)
-	}
-	if n, err := ts.AbandonDeployments(ctx, "old"); err != nil || n != 1 {
+	if n, err := ts.AbandonDeployments(ctx, "old"); err != nil || n != 0 {
 		t.Fatalf("old session's deployments: %d %v", n, err)
 	}
-	if got, _ := ts.ReadDeployment(ctx, a, app.ID, d.ID); got.State != "unknown" {
-		t.Fatalf("deployment after the old session's abandon: %+v", got)
+	var abandoned int
+	if err := st.db.QueryRow(st.rebind(`SELECT COUNT(*) FROM audit_records WHERE correlation_id=? AND details=?`), d.CorrelationID, "outcome=abandoned").Scan(&abandoned); err != nil || abandoned != 1 {
+		t.Fatalf("abandon audit rows: %d %v", abandoned, err)
 	}
 	// The agent re-sends its real answer over the successor's connection; it settles the row.
 	if err := ts.SettleDeployment(ctx, endpoint, settledResult(d, protocol.OutcomeFailed, "")); err != nil {
@@ -118,9 +127,9 @@ func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 }
 
 // A process that dies with a connection open writes nothing at its end. The next start settles
-// its commands, the agent's new connection claims the endpoint and its own end marks it offline,
-// the old deployment still takes the agent's real result, and one with no result is swept at
-// its deadline: nothing stays applying.
+// its commands, the agent's new connection claims the endpoint (which abandons the old
+// deployment) and its own end marks it offline, the old deployment still takes the agent's real
+// result, and one with no result stays unknown: nothing stays applying.
 func TestRestartMidSessionLeavesNothingInFlight(t *testing.T) {
 	t.Parallel()
 	for _, answered := range []bool{true, false} {

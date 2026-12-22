@@ -19,8 +19,9 @@ import (
 
 // logAgent is an enrolled, connected, active endpoint with one container in its inventory.
 type logAgent struct {
-	id   string
-	conn *websocket.Conn
+	id       string
+	conn     *websocket.Conn
+	enrolled enrolledAgent // the identity it connects with, to dial again
 }
 
 func connectedAgentWithContainer(t *testing.T, ctx context.Context, s *api.Server, st store.Store, admin *http.Cookie, httpURL string) logAgent {
@@ -39,7 +40,7 @@ func connectedAgentWithContainer(t *testing.T, ctx context.Context, s *api.Serve
 		e, _ := st.Tenancy().ReadEndpointRaw(ctx, ag.id)
 		return e != nil && e.State == "active"
 	})
-	return logAgent{id: ag.id, conn: sock.conn}
+	return logAgent{id: ag.id, conn: sock.conn, enrolled: ag}
 }
 
 // The whole path: an authorized reader asks for a container's log by the name they can see,
