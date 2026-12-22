@@ -96,3 +96,26 @@ func TestMarkOfflineSkipsWhenASuccessorHoldsTheEndpoint(t *testing.T) {
 		t.Fatalf("owner could not mark offline: %s", state)
 	}
 }
+
+// An evicted connection refuses frames from the moment it is replaced, not only once its own
+// loop reaches markOffline; its successor takes them.
+func TestAnEvictedConnectionRefusesFrames(t *testing.T) {
+	var r agentRegistry
+	old := &agentConn{endpointID: "e", send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
+	successor := &agentConn{endpointID: "e", send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
+	if r.add(old) != nil {
+		t.Fatal("add")
+	}
+	if !old.enqueue(envelope(protocol.TypeHeartbeat, nil)) {
+		t.Fatal("the holder refused a frame")
+	}
+	if !r.replace(old, successor) {
+		t.Fatal("replace")
+	}
+	if old.enqueue(envelope(protocol.TypeHeartbeat, nil)) {
+		t.Fatal("the evicted connection took a frame")
+	}
+	if !successor.enqueue(envelope(protocol.TypeHeartbeat, nil)) {
+		t.Fatal("the successor refused a frame")
+	}
+}

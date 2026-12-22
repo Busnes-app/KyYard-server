@@ -44,8 +44,10 @@
   clean-up touches only the endpoint state, commands and deployments of that session. A
   connection displaced before it took over writes nothing, and a command or deployment is sent
   only once it is recorded against the connection that still holds the endpoint: one handed to a
-  connection that is ending is answered `endpoint_offline` or `deployment_not_sent` (or settled
-  `unknown` if the frame was already queued) instead of being left in progress. At start, every
+  connection that is ending is answered `endpoint_offline` or `deployment_not_sent` and its row
+  reads failed, even when the ending connection's clean-up had already marked it `unknown` (it is
+  settled `unknown` only if the frame was already queued), instead of being left in progress. A
+  connection displaced by its agent's new one takes no further work. At start, every
   endpoint still marked active is set offline until its agent reconnects. Database migration 49
   adds the session columns; it runs on a server with work in flight, and rows from before it are
   settled as before (commands at start, deployments by their deadline). No configuration change.

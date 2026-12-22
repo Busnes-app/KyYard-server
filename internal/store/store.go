@@ -420,7 +420,8 @@ type TenancyStore interface {
 	CreateWorkloadApply(ctx context.Context, access TenantAccess, endpointID string, w WorkloadApply) (*Command, *protocol.WorkloadApply, error)
 	CreateWorkloadRun(ctx context.Context, access TenantAccess, endpointID string, w WorkloadApply) (*Command, *protocol.WorkloadApply, error)
 	CheckWorkloadFrame(ctx context.Context, access TenantAccess, endpointID string, w WorkloadApply, create bool) error
-	FailDirectCommand(ctx context.Context, endpointID, id, detail string) error
+	// FailUnsentCommand fails a command of either kind whose frame certainly never left.
+	FailUnsentCommand(ctx context.Context, endpointID, id, detail string) error
 	AbandonCommands(ctx context.Context, endpointID, session string) (int64, error)
 	// ReconcileAfterStart settles every in-flight command as unknown, fails every open policy run,
 	// settles validations the previous process left and marks every active endpoint offline with

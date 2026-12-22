@@ -227,9 +227,35 @@ func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id, session st
 	return n == 1, err
 }
 
+// AbandonedDetail is the detail a connection's end writes on work it took and left unanswered
+// (outcome or state unknown). FailUnsentCommand and FailDeployment recognise it, and only it.
+const AbandonedDetail = "the connection ended before a result arrived"
+
+// FailUnsentCommand records that a command's frame certainly never left the server: its sender
+// was refused before or at the queue. Either kind of command (a result or a deployment.result
+// settles it) becomes failed with detail, from an empty outcome or from the unknown its
+// connection's end wrote (AbandonedDetail) while the sender held it. A real answer is never
+// touched: it carries the agent's own detail, or for a direct command its stored result.
+func (t *tenancyStore) FailUnsentCommand(ctx context.Context, endpointID, id, detail string) error {
+	detail = protocol.CleanText(detail, protocol.MaxResultDetailBytes)
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE id=? AND endpoint_id=? AND (outcome='' OR (outcome=? AND detail=?)) AND action NOT IN `+directIn),
+		append([]any{protocol.OutcomeFailed, detail, time.Now().UTC(), id, endpointID, protocol.OutcomeUnknown, AbandonedDetail}, settledByResult...)...)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 1 {
+		return err
+	}
+	err = t.settleDirect(ctx, endpointID, id, protocol.OutcomeFailed, detail, "", "", nil, `(outcome='' OR (outcome=? AND detail=? AND result=''))`, []any{protocol.OutcomeUnknown, AbandonedDetail})
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
 // SettleCommand records an outcome once. The first answer wins: a late duplicate from an agent
 // that retried, or an unknown written when the socket dropped, must not overwrite a real one.
-// A direct command is not its to settle (SettleDirectCommand, FailDirectCommand).
+// A direct command is not its to settle (SettleDirectCommand, FailUnsentCommand).
 func (t *tenancyStore) SettleCommand(ctx context.Context, endpointID, id, outcome, detail string) error {
 	switch outcome {
 	case protocol.OutcomeSucceeded, protocol.OutcomeFailed, protocol.OutcomeDenied, protocol.OutcomeTimedOut, protocol.OutcomeUnknown:
@@ -260,7 +286,7 @@ func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID, session 
 	}
 	now := time.Now().UTC()
 	result, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE `+inFlight),
-		protocol.OutcomeUnknown, "the connection ended before a result arrived", now, endpointID, session)
+		protocol.OutcomeUnknown, AbandonedDetail, now, endpointID, session)
 	if err != nil {
 		return 0, err
 	}

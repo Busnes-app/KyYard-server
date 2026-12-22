@@ -162,7 +162,7 @@ func TestAbandonedDirectCommandIsAudited(t *testing.T) {
 }
 
 // One writer settles a direct command: a plain command.result cannot, a dispatch failure goes
-// through FailDirectCommand, and a result must speak only of the direct service.
+// through FailUnsentCommand, and a result must speak only of the direct service.
 func TestDirectCommandsHaveOneWriter(t *testing.T) {
 	t.Parallel()
 	st, a := tenantAtomicStore(t)
@@ -215,7 +215,7 @@ func TestDirectCommandsHaveOneWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Tenancy().FailDirectCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
+	if err := st.Tenancy().FailUnsentCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
 		t.Fatal(err)
 	}
 	if c, _ := st.Tenancy().ReadCommand(ctx, a, endpointID, next.ID); c == nil || c.Outcome != protocol.OutcomeFailed || c.Detail != "deployment_not_sent" {
@@ -270,14 +270,14 @@ func TestDirectCommandOutcomesAreAudited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Tenancy().FailDirectCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
+	if err := st.Tenancy().FailUnsentCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
 		t.Fatal(err)
 	}
 	if r := outcome(next.RequestID); r.Action != ActionRun || r.Result != "failure" || r.Resource != endpointID+"/-" || r.Details != "code=deployment_not_sent new=-" {
 		t.Fatalf("failed row: %+v", r)
 	}
 	// A repeat changes nothing and writes no second row.
-	if err := st.Tenancy().FailDirectCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
+	if err := st.Tenancy().FailUnsentCommand(ctx, endpointID, next.ID, "deployment_not_sent"); err != nil {
 		t.Fatal(err)
 	}
 	outcome(next.RequestID)

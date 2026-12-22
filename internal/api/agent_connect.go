@@ -128,7 +128,7 @@ func (s *Server) settleCarried(ctx context.Context, endpointID string, ids []str
 	var left []string
 	for _, id := range ids {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), frameBudget)
-		if err := s.store.Tenancy().SettleCommand(wctx, endpointID, id, protocol.OutcomeUnknown, "the connection ended before a result arrived"); err != nil {
+		if err := s.store.Tenancy().SettleCommand(wctx, endpointID, id, protocol.OutcomeUnknown, store.AbandonedDetail); err != nil {
 			left = append(left, id)
 		}
 		cancel()
@@ -208,12 +208,17 @@ func (r *agentRegistry) add(c *agentConn) (incumbent *agentConn) {
 }
 
 // replace hands the endpoint from old to c in one step, so old's unwind never sees the slot
-// empty and marks a live endpoint offline. It fails when a third socket took the slot.
+// empty and marks a live endpoint offline. It fails when a third socket took the slot. old is
+// marked ended in the same step (lock order: registry, then the connection's queue), so it
+// refuses frames from here on rather than until its loop reaches markOffline.
 func (r *agentRegistry) replace(old, c *agentConn) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if cur := r.conns[c.endpointID]; cur != old && cur != nil {
 		return false
+	}
+	if old != nil {
+		old.end()
 	}
 	r.conns[c.endpointID] = c
 	return true

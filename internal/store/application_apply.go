@@ -368,10 +368,11 @@ func (t *tenancyStore) checkFrame(ctx context.Context, tx *sql.Tx, a TenantAcces
 	return nil
 }
 
-// FailDeployment records that the frame never left the server. An unknown row qualifies too:
-// a disconnect may have abandoned it first, but the server knows nothing reached the agent.
+// FailDeployment records that the frame never left the server. An unknown row qualifies only
+// when its connection's end wrote it (AbandonedDetail) while the sender held it: the server
+// knows nothing reached the agent. Any other unknown, and every result, is left alone.
 func (t *tenancyStore) FailDeployment(ctx context.Context, id, detail string) error {
-	_, err := t.systemTransition(ctx, `id=? AND state IN ('applying','unknown')`, id, `state='failed',detail=?,settled_at=?`, []any{protocol.CleanText(detail, 255), time.Now().UTC()}, "not_sent", "failure")
+	_, err := t.systemTransition(ctx, `id=? AND (state='applying' OR (state='unknown' AND detail='`+AbandonedDetail+`'))`, id, `state='failed',detail=?,settled_at=?`, []any{protocol.CleanText(detail, 255), time.Now().UTC()}, "not_sent", "failure")
 	return err
 }
 
@@ -779,7 +780,7 @@ func (t *tenancyStore) AbandonDeployments(ctx context.Context, session string) (
 	if session == "" {
 		return 0, nil
 	}
-	return t.systemTransition(ctx, `session_id=? AND state='applying'`, session, `state='unknown',detail=?`, []any{"the connection ended before a result arrived"}, "abandoned", auditResults[protocol.OutcomeUnknown])
+	return t.systemTransition(ctx, `session_id=? AND state='applying'`, session, `state='unknown',detail=?`, []any{AbandonedDetail}, "abandoned", auditResults[protocol.OutcomeUnknown])
 }
 
 type RemovalBody struct {

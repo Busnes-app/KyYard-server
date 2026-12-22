@@ -276,3 +276,56 @@ func TestADeploymentHandedToAnEndingConnectionIsNotLeftApplying(t *testing.T) {
 		})
 	}
 }
+
+// A command named on a connection that ends before its frame is queued was certainly not sent,
+// even though the connection's end already wrote it unknown: the answer and the row both say
+// failed, for a command a result settles and for a direct command a deployment.result settles.
+func TestACommandHandedToAnEndingConnectionIsFailedNotUnknown(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"command", "direct"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			f := directFixture(t, directCaps)
+			paused, release, written := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			api.SetHandOffStepForTest(f.s, func(_, step string) {
+				if step == "named" {
+					close(paused)
+					<-release
+				}
+			})
+			api.SetBeforeOfflineWritesForTest(f.s, func(string) func() { return func() { close(written) } })
+			base := "/api/organizations/a/endpoints/" + f.ag.id
+			answered := make(chan int, 1)
+			go func() {
+				path, body := base+"/commands", `{"action":"container.stop","container":"`+terminalSpec.Container+`"}`
+				if kind == "direct" {
+					path, body = recreatePath(f), recreateBody(directSpec("renamed-web"))
+				}
+				answered <- tenantRequest(f.s, f.admin, "POST", path, body, true).Code
+			}()
+			select {
+			case <-paused:
+			case <-f.ctx.Done():
+				t.Fatal("the request never reached the hand-off")
+			}
+			f.ag.conn.CloseNow()
+			select {
+			case <-written:
+			case <-f.ctx.Done():
+				t.Fatal("the connection's end never wrote")
+			}
+			close(release)
+			if code := <-answered; code != 409 {
+				t.Fatalf("answered %d, want 409", code)
+			}
+			w := tenantRequest(f.s, f.admin, "GET", base+"/commands", "", false)
+			var list []store.Command
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &list) != nil || len(list) != 1 {
+				t.Fatalf("commands: %d %s", w.Code, w.Body.String())
+			}
+			if got := list[0]; got.Outcome != protocol.OutcomeFailed || got.Detail == store.AbandonedDetail {
+				t.Fatalf("the unsent command reads %s (%s)", got.Outcome, got.Detail)
+			}
+		})
+	}
+}

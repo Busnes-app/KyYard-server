@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -643,13 +644,15 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 	})
 	if err := s.handOffCommand(context.WithoutCancel(r.Context()), id, cmd.ID, frame, true); err != nil {
 		// Never sent, so nothing needs reconciling: say so plainly rather than leaving a row
-		// in flight that an operator would have to chase. The first outcome wins, so a row the
-		// connection's end already settled unknown keeps that.
+		// in flight that an operator would have to chase. An unknown the connection's end wrote
+		// meanwhile becomes failed too: the frame certainly did not leave.
 		detail := "the endpoint was not connected"
 		if !errors.Is(err, store.ErrEndpointOffline) {
 			detail = "the command could not be sent to the endpoint"
 		}
-		_ = s.store.Tenancy().SettleCommand(context.WithoutCancel(r.Context()), id, cmd.ID, protocol.OutcomeFailed, detail)
+		if err := s.store.Tenancy().FailUnsentCommand(context.WithoutCancel(r.Context()), id, cmd.ID, detail); err != nil {
+			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
+		}
 		cmd.Outcome = protocol.OutcomeFailed
 		cmd.Detail = detail
 		s.writeJSON(w, http.StatusConflict, cmd)

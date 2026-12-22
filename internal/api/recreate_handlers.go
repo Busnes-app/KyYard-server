@@ -143,7 +143,7 @@ func (s *Server) handleDirectCommand(w http.ResponseWriter, r *http.Request, a s
 		return
 	}
 	if err := s.handOffCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, envelope(protocol.TypeDeploymentApply, req), false); err != nil {
-		if err := s.store.Tenancy().FailDirectCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, "deployment_not_sent"); err != nil {
+		if err := s.store.Tenancy().FailUnsentCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, "deployment_not_sent"); err != nil {
 			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
 		}
 		s.writeUnsent(w, err, "The command could not be sent to the endpoint")
