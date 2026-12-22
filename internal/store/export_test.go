@@ -84,3 +84,11 @@ func PairingRowExists(ctx context.Context, st Store, id string) (bool, error) {
 	}
 	return true, nil
 }
+
+// FailRowCountsForTest makes every row-count read behind requireRow fail with err. Not for
+// parallel tests: it is process-wide.
+func FailRowCountsForTest(err error) (restore func()) {
+	old := rowsAffected
+	rowsAffected = func(sql.Result) (int64, error) { return 0, err }
+	return func() { rowsAffected = old }
+}

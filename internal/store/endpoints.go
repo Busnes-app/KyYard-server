@@ -120,8 +120,8 @@ func (t *tenancyStore) Enroll(ctx context.Context, req EnrollmentRequest) (*Endp
 	if err != nil {
 		return nil, err
 	}
-	if n, err := result.RowsAffected(); err != nil || n != 1 {
-		return nil, ErrForbidden
+	if err := requireRow(result, ErrForbidden); err != nil {
+		return nil, err
 	}
 	e := &Endpoint{ID: "ep_" + crypto.RandomHex(12), Name: strings.TrimSpace(req.Name), State: "pending", Facts: facts, Fingerprint: protocol.Fingerprint(req.PublicKey), CreatedAt: now}
 	var tokenID, namespaces string
