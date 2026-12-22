@@ -75,7 +75,10 @@ func TestLateOfflineWritesLeaveTheSuccessorAlone(t *testing.T) {
 		if f := readEnvelope(t, ctx, sock.conn); f.Type != protocol.TypeCommand {
 			t.Fatalf("expected the command, got %s", f.Type)
 		}
-		waitFor(t, func() bool { got, err := ts.ReadCommand(ctx, view, ag.id, cmd.ID); return err == nil && got.DispatchedAt != nil })
+		waitFor(t, func() bool {
+			got, err := ts.ReadCommand(ctx, view, ag.id, cmd.ID)
+			return err == nil && got.DispatchedAt != nil
+		})
 		return cmd
 	}
 	outcome := func(id string) string {
