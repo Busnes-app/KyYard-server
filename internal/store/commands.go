@@ -209,12 +209,22 @@ func (t *tenancyStore) CreateCommand(ctx context.Context, a TenantAccess, endpoi
 	return cmd, nil
 }
 
-// MarkCommandDispatched records that the frame reached the socket of the connection session.
-// Until this is set the command was never sent; a restart settles it as unknown so it stops
-// looking pending. Only that connection's end abandons it.
-func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id, session string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=?, session_id=? WHERE id=? AND dispatched_at IS NULL`), time.Now().UTC(), session, id)
-	return err
+// MarkCommandDispatched names the connection session the command's frame is about to be handed
+// to, before it is queued, in one statement that holds only while the endpoint row still names
+// session: false means another connection holds the endpoint (or none does), or the command was
+// already named, and the frame must not be sent. Until this is set the command was never sent;
+// a restart settles it as unknown so it stops looking pending. Only that connection's end
+// abandons it.
+func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id, session string) (bool, error) {
+	if session == "" {
+		return false, ErrInvalid
+	}
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=?, session_id=? WHERE id=? AND dispatched_at IS NULL AND EXISTS (SELECT 1 FROM endpoints e WHERE e.id=endpoint_commands.endpoint_id AND e.session_id=?)`), time.Now().UTC(), session, id, session)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 // SettleCommand records an outcome once. The first answer wins: a late duplicate from an agent

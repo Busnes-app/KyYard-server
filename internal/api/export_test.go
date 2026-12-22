@@ -87,13 +87,21 @@ func SetDigestResolverForTest(s *Server, r store.DigestResolver) { s.digestResol
 // SetAllowPrivilegedForTest sets KY_CONTAINER_ALLOW_PRIVILEGED. Test-only.
 func SetAllowPrivilegedForTest(s *Server, on bool) { s.config.Container.AllowPrivileged = on }
 
-// SetPlanInspectorForTest replaces the agent round trip of each plan-time inspection. Test-only.
 // SetBeforeOfflineWritesForTest runs f in each claimed connection's end between freeing the slot
 // and writing offline and abandoned work; the func f returns, if any, runs after those writes.
 func SetBeforeOfflineWritesForTest(s *Server, f func(endpointID string) (after func())) {
 	s.beforeOfflineWrites = f
 }
 
+// SetBeforeClaimForTest runs f as each admitted connection is about to claim its endpoint.
+// Test-only.
+func SetBeforeClaimForTest(s *Server, f func(endpointID string)) { s.beforeClaim = f }
+
+// SetHandOffStepForTest runs f after tracked work is named on a connection ("named") and after
+// its frame is queued ("queued"). Test-only.
+func SetHandOffStepForTest(s *Server, f func(endpointID, step string)) { s.handOffStep = f }
+
+// SetPlanInspectorForTest replaces the agent round trip of each plan-time inspection. Test-only.
 func SetPlanInspectorForTest(s *Server, f func(context.Context, protocol.InspectionTarget) (protocol.ContainerInspection, error)) {
 	s.planInspector = f
 }

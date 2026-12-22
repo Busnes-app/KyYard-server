@@ -133,3 +133,146 @@ func TestLateOfflineWritesLeaveTheSuccessorAlone(t *testing.T) {
 	successor.conn.CloseNow()
 	waitFor(t, func() bool { return endpointState() == "offline" && outcome(live.ID) == protocol.OutcomeUnknown })
 }
+
+// Two connections of one endpoint claim it in reverse order: the first is admitted, then held
+// just before its claim while the second evicts it, claims and goes live. Released, the first
+// finds the slot gone and writes nothing, so the endpoint row keeps naming the live connection:
+// it stays active and still takes work.
+func TestALateClaimLeavesItsSuccessorAlone(t *testing.T) {
+	t.Parallel()
+	s, st, _ := setupTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	ts := st.Tenancy()
+	_ = ts.CreateOrganization(ctx, &store.Organization{ID: "a", Name: "A"})
+	_ = ts.CreateEnvironment(ctx, &store.Environment{ID: "env-a", OrganizationID: "a", Name: "Prod"})
+	admin := loginAs(t, s, st, "envadmin", "user")
+	_ = ts.SetMembership(ctx, &store.OrganizationMembership{OrganizationID: "a", UserID: "usr_envadmin", Role: store.RoleOrganizationAdmin, Status: "active"})
+
+	var claims atomic.Int32
+	held, release := make(chan struct{}), make(chan struct{})
+	api.SetBeforeClaimForTest(s, func(string) {
+		if claims.Add(1) == 1 {
+			close(held)
+			<-release
+		}
+	})
+	httpSrv := httptest.NewServer(s)
+	defer httpSrv.Close()
+	ag := enrollAgent(t, s, st, admin, "host-claims")
+	if w := tenantRequest(s, admin, "POST", "/api/organizations/a/endpoints/"+ag.id+"/approve", `{"fingerprint":"`+ag.fp+`"}`, true); w.Code != 204 {
+		t.Fatal("approve")
+	}
+
+	firstEnded := make(chan string, 1)
+	go func() {
+		sock, reason := connect(t, ctx, httpSrv.URL, ag, ag.priv, protocol.Version)
+		if sock != nil {
+			sock.conn.CloseNow()
+			reason = "admitted"
+		}
+		firstEnded <- reason
+	}()
+	select {
+	case <-held:
+	case <-ctx.Done():
+		t.Fatal("the first connection never reached its claim")
+	}
+
+	// The second connection evicts the first, which cannot answer a ping while it is held.
+	second, reason := connect(t, ctx, httpSrv.URL, ag, ag.priv, protocol.Version)
+	if second == nil {
+		t.Fatalf("the second connection was refused: %s", reason)
+	}
+	defer second.conn.CloseNow()
+	writeEnvelope(t, ctx, second.conn, protocol.TypeInventory, protocol.Snapshot{Generation: uint64(time.Now().Unix()), Containers: []protocol.Container{}, Images: []protocol.Image{}, Networks: []protocol.Network{}, Volumes: []protocol.Volume{}})
+	writeEnvelope(t, ctx, second.conn, protocol.TypeHeartbeat, nil)
+	if f := readEnvelope(t, ctx, second.conn); f.Type != protocol.TypeHeartbeat {
+		t.Fatalf("expected a heartbeat, got %s", f.Type)
+	}
+
+	close(release)
+	select {
+	case got := <-firstEnded:
+		if got != protocol.CloseTimeout {
+			t.Fatalf("the evicted connection ended with %q", got)
+		}
+	case <-ctx.Done():
+		t.Fatal("the evicted connection never ended")
+	}
+	if e, err := ts.ReadEndpointRaw(ctx, ag.id); err != nil || e.State != "active" || !s.Connected(ag.id) {
+		t.Fatalf("after the late claim: %+v %v connected=%v", e, err, s.Connected(ag.id))
+	}
+	// Work is named only on the connection the endpoint row names: the live one takes it.
+	w := tenantRequest(s, admin, "POST", "/api/organizations/a/endpoints/"+ag.id+"/commands", `{"action":"container.stop","container":"c1"}`, true)
+	if w.Code != 202 {
+		t.Fatalf("the live connection could not take a command: %d %s", w.Code, w.Body.String())
+	}
+	if f := readEnvelope(t, ctx, second.conn); f.Type != protocol.TypeCommand {
+		t.Fatalf("expected the command, got %s", f.Type)
+	}
+}
+
+// A deployment is named on its connection before its frame is queued. The connection ends at
+// a fixed point in that hand-off; either way nothing is left applying: stopped between the name
+// and the queue, the frame is refused and the apply answers that it was not sent (the row
+// failed); stopped between the queue and the end of the socket, the connection's end abandons
+// the row it named (unknown).
+func TestADeploymentHandedToAnEndingConnectionIsNotLeftApplying(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		step   string
+		status int
+		state  string
+	}{
+		{"named", 409, "failed"},
+		{"queued", 202, "unknown"},
+	} {
+		t.Run(tc.step, func(t *testing.T) {
+			t.Parallel()
+			h := newPlanHost(t, inspecting, "web")
+			api.SetPlanInspectorForTest(h.s, verifiedInspector)
+			sock, ctx := h.online(t, inspecting)
+			var planned store.Deployment
+			if err := json.Unmarshal([]byte(h.do(t, "POST", h.deployments, h.planBody, 201)), &planned); err != nil {
+				t.Fatal(err)
+			}
+
+			paused, release, written := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			api.SetHandOffStepForTest(h.s, func(_, step string) {
+				if step == tc.step {
+					close(paused)
+					<-release
+				}
+			})
+			api.SetBeforeOfflineWritesForTest(h.s, func(string) func() { return func() { close(written) } })
+			answered := make(chan int, 1)
+			go func() {
+				w := tenantRequest(h.s, h.admin, "POST", h.deployments+"/"+planned.ID+"/apply", `{"confirm":"shop"}`, true)
+				answered <- w.Code
+			}()
+			select {
+			case <-paused:
+			case <-ctx.Done():
+				t.Fatal("the apply never reached the hand-off")
+			}
+			sock.conn.CloseNow()
+			select {
+			case <-written:
+			case <-ctx.Done():
+				t.Fatal("the connection's end never wrote")
+			}
+			close(release)
+			if code := <-answered; code != tc.status {
+				t.Fatalf("apply answered %d, want %d", code, tc.status)
+			}
+			var got store.Deployment
+			if err := json.Unmarshal([]byte(h.do(t, "GET", h.deployments+"/"+planned.ID, "", 200)), &got); err != nil {
+				t.Fatal(err)
+			}
+			if got.State != tc.state {
+				t.Fatalf("deployment after the connection ended: %s (%s), want %s", got.State, got.Detail, tc.state)
+			}
+		})
+	}
+}

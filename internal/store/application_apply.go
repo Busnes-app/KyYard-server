@@ -754,13 +754,21 @@ func (t *tenancyStore) RefuseDeploymentResult(ctx context.Context, endpointID, i
 	return tx.Commit()
 }
 
-// MarkDeploymentDispatched records the connection session the applying deployment's frame was
-// handed to, so only that connection's end abandons it. A row whose result already arrived, or
-// that is already named, is left alone. An applying row that never gets a session (the
-// connection ended before this, or this write failed) is settled by the deadline sweep.
-func (t *tenancyStore) MarkDeploymentDispatched(ctx context.Context, id, session string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET session_id=? WHERE id=? AND state='applying' AND session_id=''`), session, id)
-	return err
+// MarkDeploymentDispatched names the connection session the applying deployment's frame is
+// about to be handed to, so only that connection's end abandons it. It is written before the
+// frame is queued, in one statement that holds only while the endpoint row still names session:
+// false means another connection holds the endpoint (or none does), and the frame must not be
+// sent. A row whose result already arrived, or that is already named, is left alone (false too).
+func (t *tenancyStore) MarkDeploymentDispatched(ctx context.Context, id, session string) (bool, error) {
+	if session == "" {
+		return false, ErrInvalid
+	}
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET session_id=? WHERE id=? AND state='applying' AND session_id='' AND EXISTS (SELECT 1 FROM endpoints e WHERE e.id=deployments.endpoint_id AND e.session_id=?)`), session, id, session)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 // AbandonDeployments marks what the connection session was applying when it ended as unknown.

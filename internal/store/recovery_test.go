@@ -162,7 +162,10 @@ func TestRestoreCarriesControlPlaneState(t *testing.T) {
 	// One command dispatched, one never sent.
 	dispatched, err := ts.CreateCommand(ctx, a, host.ID, protocol.ActionRestart, "shop-web", "", protocol.Expectation{})
 	mustTenant(t, err)
-	mustTenant(t, ts.MarkCommandDispatched(ctx, dispatched.ID, "a-connection"))
+	mustTenant(t, ts.ClaimEndpointSession(ctx, host.ID, "a-connection"))
+	if named, err := ts.MarkCommandDispatched(ctx, dispatched.ID, "a-connection"); err != nil || !named {
+		t.Fatalf("dispatch mark: %v %v", named, err)
+	}
 	queued, err := ts.CreateCommand(ctx, a, host.ID, protocol.ActionRestart, "blog-web", "", protocol.Expectation{})
 	mustTenant(t, err)
 
@@ -184,6 +187,14 @@ func TestRestoreCarriesControlPlaneState(t *testing.T) {
 	mustTenant(t, err)
 	if n != 2 {
 		t.Fatalf("reconcile settled %d commands, want 2", n)
+	}
+	// No agent connection survives the restore; the agent's reconnect makes the host active.
+	if state, err := rs.EndpointState(ctx, host.ID); err != nil || state != "offline" {
+		t.Fatalf("host after the restored start: %s %v", state, err)
+	}
+	mustTenant(t, rs.ClaimEndpointSession(ctx, host.ID, "after-restore"))
+	if ok, err := rs.AcceptInventory(ctx, host.ID, uint64(time.Now().Add(time.Minute).Unix()), time.Now().UTC(), nil); err != nil || !ok {
+		t.Fatalf("inventory after the restore: %v %v", ok, err)
 	}
 
 	access, err := rs.ResolveRegistryAccess(ctx, orgAccess, permissions.ApplicationDeploy, "ghcr.io/org/app:v1", restoredKey, true)

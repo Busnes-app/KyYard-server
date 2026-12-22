@@ -79,9 +79,14 @@ type Server struct {
 	// freed and before its offline and abandon writes: a fixed point to land them late. The
 	// func it returns, if any, runs once those writes are done.
 	beforeOfflineWrites func(endpointID string) (after func())
-	logs                *logRegistry
-	execs               execRegistry
-	inspections         inspectionRegistry
+	// beforeClaim, when set by a test, runs as an admitted connection is about to take the
+	// endpoint's claim lock; handOffStep runs once tracked work is named on a connection
+	// ("named") and once its frame is queued ("queued"). Fixed points for the session tests.
+	beforeClaim func(endpointID string)
+	handOffStep func(endpointID, step string)
+	logs        *logRegistry
+	execs       execRegistry
+	inspections inspectionRegistry
 	// configurations admits configuration reads.
 	configurations inspectionRegistry
 	// imageChecks holds "org/env/app" while an update check runs; one process is the supported

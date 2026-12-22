@@ -41,10 +41,14 @@
   endpoint offline while it was connected and settle the new connection's commands and
   deployments as `unknown`; an operation could then fail with `adoption_changed` or
   `endpoint_offline` against a live host. Each connection now carries its own session, and its
-  clean-up touches only the endpoint state, commands and deployments of that session. Database
-  migration 49 adds the session columns; it runs on a server with work in flight, and rows from
-  before it are settled as before (commands at start, deployments by their deadline). No
-  configuration change.
+  clean-up touches only the endpoint state, commands and deployments of that session. A
+  connection displaced before it took over writes nothing, and a command or deployment is sent
+  only once it is recorded against the connection that still holds the endpoint: one handed to a
+  connection that is ending is answered `endpoint_offline` or `deployment_not_sent` (or settled
+  `unknown` if the frame was already queued) instead of being left in progress. At start, every
+  endpoint still marked active is set offline until its agent reconnects. Database migration 49
+  adds the session columns; it runs on a server with work in flight, and rows from before it are
+  settled as before (commands at start, deployments by their deadline). No configuration change.
 
 - **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
   10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest

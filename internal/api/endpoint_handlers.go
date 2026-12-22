@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -642,18 +641,19 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 		Endpoint: cmd.EndpointID, Deadline: cmd.Deadline, Action: cmd.Action,
 		Container: cmd.ContainerID, Reference: cmd.Reference, Expects: cmd.Expects,
 	})
-	session := s.agents.deliverCommand(id, cmd.ID, frame)
-	if session == "" {
+	if err := s.handOffCommand(context.WithoutCancel(r.Context()), id, cmd.ID, frame, true); err != nil {
 		// Never sent, so nothing needs reconciling: say so plainly rather than leaving a row
-		// in flight that an operator would have to chase.
-		_ = s.store.Tenancy().SettleCommand(r.Context(), id, cmd.ID, protocol.OutcomeFailed, "the endpoint was not connected")
+		// in flight that an operator would have to chase. The first outcome wins, so a row the
+		// connection's end already settled unknown keeps that.
+		detail := "the endpoint was not connected"
+		if !errors.Is(err, store.ErrEndpointOffline) {
+			detail = "the command could not be sent to the endpoint"
+		}
+		_ = s.store.Tenancy().SettleCommand(context.WithoutCancel(r.Context()), id, cmd.ID, protocol.OutcomeFailed, detail)
 		cmd.Outcome = protocol.OutcomeFailed
-		cmd.Detail = "the endpoint was not connected"
+		cmd.Detail = detail
 		s.writeJSON(w, http.StatusConflict, cmd)
 		return
-	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID, session); err != nil {
-		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)
 }

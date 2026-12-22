@@ -49,9 +49,29 @@ func TestStartStoreSettlesInFlightCommands(t *testing.T) {
 	}
 	cmd, err := ts.CreateCommand(ctx, a, enrolled.ID, protocol.ActionRestart, "web", "", protocol.Expectation{})
 	must(err)
-	must(ts.MarkCommandDispatched(ctx, cmd.ID, "a-connection"))
+	must(ts.ClaimEndpointSession(ctx, enrolled.ID, "a-connection"))
+	if named, err := ts.MarkCommandDispatched(ctx, cmd.ID, "a-connection"); err != nil || !named {
+		t.Fatalf("dispatch mark: %v %v", named, err)
+	}
+	if state, _ := ts.EndpointState(ctx, enrolled.ID); state != "active" {
+		t.Fatalf("endpoint before the restart: %s", state)
+	}
 
 	must(startStore(ctx, st))
+	// No connection survives the restart: the endpoint is offline until its agent reconnects,
+	// and the old connection can no longer have work named on it.
+	if state, _ := ts.EndpointState(ctx, enrolled.ID); state != "offline" {
+		t.Fatalf("endpoint after startStore: %s", state)
+	}
+	must(ts.ClaimEndpointSession(ctx, enrolled.ID, "after-restart"))
+	if ok, err := ts.AcceptInventory(ctx, enrolled.ID, snap.Generation+1, time.Now().UTC(), raw); err != nil || !ok {
+		t.Fatalf("inventory after the restart: %v %v", ok, err)
+	}
+	late, err := ts.CreateCommand(ctx, a, enrolled.ID, protocol.ActionRestart, "web", "", protocol.Expectation{})
+	must(err)
+	if named, err := ts.MarkCommandDispatched(ctx, late.ID, "a-connection"); err != nil || named {
+		t.Fatalf("the previous process's connection named a command: %v %v", named, err)
+	}
 	got, err := ts.ReadCommand(ctx, a, enrolled.ID, cmd.ID)
 	must(err)
 	if got.Outcome != protocol.OutcomeUnknown || got.SettledAt == nil {

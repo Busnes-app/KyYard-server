@@ -142,9 +142,7 @@ func TestAbandonedDirectCommandIsAudited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Tenancy().MarkCommandDispatched(ctx, cmd.ID, testSession); err != nil {
-		t.Fatal(err)
-	}
+	dispatchOn(t, st.Tenancy(), endpointID, cmd.ID, testSession)
 	if n, err := st.Tenancy().AbandonCommands(ctx, endpointID, testSession); err != nil || n != 1 {
 		t.Fatalf("abandon: %d %v", n, err)
 	}

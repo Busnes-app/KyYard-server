@@ -115,7 +115,7 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.agents.deliverCommand(e.ID, carried.ID, envelope(protocol.TypeCommand, protocol.Command{ID: carried.ID})) == "" {
+	if !carryCommand(s, e.ID, carried.ID, envelope(protocol.TypeCommand, protocol.Command{ID: carried.ID})) {
 		t.Fatal("the incumbent did not take the command")
 	}
 
@@ -165,7 +165,7 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.agents.deliverCommand(e.ID, live.ID, envelope(protocol.TypeCommand, protocol.Command{ID: live.ID})) == "" {
+	if !carryCommand(s, e.ID, live.ID, envelope(protocol.TypeCommand, protocol.Command{ID: live.ID})) {
 		t.Fatal("the successor did not take the command")
 	}
 	s.markOffline(ctx, incumbent)
@@ -353,6 +353,13 @@ func TestDuplicateConnectionEventIsRecordedOnce(t *testing.T) {
 	}
 }
 
+// carryCommand hands a command frame to the endpoint's connection as handOffCommand does, minus
+// the dispatch mark, so a test proves the carried set alone settles it.
+func carryCommand(s *Server, endpoint, id string, e protocol.Envelope) bool {
+	c := s.agents.connection(endpoint, id)
+	return c != nil && c.enqueue(e)
+}
+
 // flakySettle refuses its first n SettleCommand calls, standing in for a locked database.
 type flakySettle struct {
 	store.TenancyStore
@@ -425,7 +432,7 @@ func TestEvictedSocketCommandsSettleAfterAStoreRefusal(t *testing.T) {
 	gone := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
 	s.agents.add(gone)
 	claimed(t, s, gone)
-	if s.agents.deliverCommand(e.ID, cmd.ID, envelope(protocol.TypeCommand, protocol.Command{ID: cmd.ID})) == "" {
+	if !carryCommand(s, e.ID, cmd.ID, envelope(protocol.TypeCommand, protocol.Command{ID: cmd.ID})) {
 		t.Fatal("the socket did not take the command")
 	}
 	successor := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
@@ -459,7 +466,7 @@ func TestEvictedSocketCommandsSettleAfterAStoreRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
-	if !s.agents.replace(successor, claimed(t, s, second)) || s.agents.deliverCommand(e.ID, stuck.ID, envelope(protocol.TypeCommand, protocol.Command{ID: stuck.ID})) == "" {
+	if !s.agents.replace(successor, claimed(t, s, second)) || !carryCommand(s, e.ID, stuck.ID, envelope(protocol.TypeCommand, protocol.Command{ID: stuck.ID})) {
 		t.Fatal("the second socket did not take the command")
 	}
 	s.agents.replace(second, claimed(t, s, &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}))

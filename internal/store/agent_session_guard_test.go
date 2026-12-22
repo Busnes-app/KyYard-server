@@ -45,15 +45,11 @@ func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ts.MarkCommandDispatched(ctx, oldCmd.ID, "old"); err != nil {
-		t.Fatal(err)
-	}
+	mustName(t)(ts.MarkCommandDispatched(ctx, oldCmd.ID, "old"))
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if err := ts.MarkDeploymentDispatched(ctx, d.ID, "old"); err != nil {
-		t.Fatal(err)
-	}
+	mustName(t)(ts.MarkDeploymentDispatched(ctx, d.ID, "old"))
 
 	// The successor claims the endpoint and takes a command of its own. A second dispatch mark
 	// does not move a deployment already named to a session.
@@ -64,11 +60,14 @@ func TestEndedSessionTouchesOnlyItsOwnWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ts.MarkCommandDispatched(ctx, newCmd.ID, "new"); err != nil {
-		t.Fatal(err)
+	// Work is named on a connection only while the endpoint row names it: the old session can
+	// no longer take anything, and its frame is then not sent.
+	if named, err := ts.MarkCommandDispatched(ctx, newCmd.ID, "old"); err != nil || named {
+		t.Fatalf("the old session named a command after the successor's claim: %v %v", named, err)
 	}
-	if err := ts.MarkDeploymentDispatched(ctx, d.ID, "new"); err != nil {
-		t.Fatal(err)
+	mustName(t)(ts.MarkCommandDispatched(ctx, newCmd.ID, "new"))
+	if named, err := ts.MarkDeploymentDispatched(ctx, d.ID, "new"); err != nil || named {
+		t.Fatalf("a named deployment was named again: %v %v", named, err)
 	}
 
 	// The old session's late writes.
@@ -135,15 +134,11 @@ func TestRestartMidSessionLeavesNothingInFlight(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := ts.MarkCommandDispatched(ctx, cmd.ID, "dead-process"); err != nil {
-			t.Fatal(err)
-		}
+		mustName(t)(ts.MarkCommandDispatched(ctx, cmd.ID, "dead-process"))
 		if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 			t.Fatal(err)
 		}
-		if err := ts.MarkDeploymentDispatched(ctx, d.ID, "dead-process"); err != nil {
-			t.Fatal(err)
-		}
+		mustName(t)(ts.MarkDeploymentDispatched(ctx, d.ID, "dead-process"))
 
 		// The next process starts.
 		if _, err := ts.ReconcileAfterStart(ctx); err != nil {
@@ -152,9 +147,17 @@ func TestRestartMidSessionLeavesNothingInFlight(t *testing.T) {
 		if got, err := ts.ReadCommand(ctx, a, endpoint, cmd.ID); err != nil || got.Outcome != protocol.OutcomeUnknown {
 			t.Fatalf("a command of the dead process: %+v %v", got, err)
 		}
+		// No connection survives a restart: the endpoint reads offline until its agent is back.
+		if s, holder := endpointHolder(t, st, endpoint); s != "offline" || holder != "" {
+			t.Fatalf("after the restart the endpoint is %s held by %q", s, holder)
+		}
+		if named, err := ts.MarkDeploymentDispatched(ctx, d.ID, "dead-process"); err != nil || named {
+			t.Fatalf("the dead process's session still names work: %v %v", named, err)
+		}
 		if err := ts.ClaimEndpointSession(ctx, endpoint, "after-restart"); err != nil {
 			t.Fatal(err)
 		}
+		reconnected(t, ts, endpoint)
 		if answered {
 			// The agent re-sends its answer on the new connection.
 			if err := ts.SettleDeployment(ctx, endpoint, settledResult(d, protocol.OutcomeFailed, "")); err != nil {
@@ -201,9 +204,10 @@ func TestAgentSessionMigrationWithWorkInFlight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ts.MarkCommandDispatched(ctx, cmd.ID, "pre-upgrade"); err != nil {
+	if err := ts.ClaimEndpointSession(ctx, endpoint, "pre-upgrade"); err != nil {
 		t.Fatal(err)
 	}
+	mustName(t)(ts.MarkCommandDispatched(ctx, cmd.ID, "pre-upgrade"))
 	// Back to the version 48 schema, with the work still in flight.
 	for _, q := range []string{
 		`DROP INDEX idx_endpoint_commands_session`, `DROP INDEX idx_deployments_session`,
@@ -240,6 +244,9 @@ func TestAgentSessionMigrationWithWorkInFlight(t *testing.T) {
 	if got, _ := ts.ReadCommand(ctx, a, endpoint, cmd.ID); got.Outcome != protocol.OutcomeUnknown {
 		t.Fatalf("the pre-upgrade command after start: %+v", got)
 	}
+	if s, holder := endpointHolder(t, st, endpoint); s != "offline" || holder != "" {
+		t.Fatalf("after the upgrade's start the endpoint is %s held by %q", s, holder)
+	}
 	// An empty session matches nothing.
 	if n, err := ts.AbandonDeployments(ctx, ""); err != nil || n != 0 {
 		t.Fatalf("an empty session abandoned %d: %v", n, err)
@@ -247,6 +254,7 @@ func TestAgentSessionMigrationWithWorkInFlight(t *testing.T) {
 	if err := ts.ClaimEndpointSession(ctx, endpoint, "after-upgrade"); err != nil {
 		t.Fatal(err)
 	}
+	reconnected(t, ts, endpoint)
 	if err := ts.SettleDeployment(ctx, endpoint, settledResult(d, protocol.OutcomeFailed, "")); err != nil {
 		t.Fatal(err)
 	}
@@ -259,4 +267,46 @@ func TestAgentSessionMigrationWithWorkInFlight(t *testing.T) {
 	if s, _ := ts.EndpointState(ctx, endpoint); s != "offline" {
 		t.Fatalf("endpoint after the new connection's end: %s", s)
 	}
+}
+
+// mustName fails the test unless a dispatch mark named the work.
+func mustName(t *testing.T) func(bool, error) {
+	t.Helper()
+	return func(named bool, err error) {
+		t.Helper()
+		if err != nil || !named {
+			t.Fatalf("the dispatch mark did not name the work: %v %v", named, err)
+		}
+	}
+}
+
+// endpointHolder reads the endpoint's state and the session holding it.
+func endpointHolder(t *testing.T, st *SQLStore, endpoint string) (state, session string) {
+	t.Helper()
+	if err := st.db.QueryRow(st.rebind(`SELECT state,session_id FROM endpoints WHERE id=?`), endpoint).Scan(&state, &session); err != nil {
+		t.Fatal(err)
+	}
+	return state, session
+}
+
+// reconnected reports inventory on the connection that just claimed the endpoint, which makes
+// an offline endpoint active again.
+func reconnected(t *testing.T, ts TenancyStore, endpoint string) {
+	t.Helper()
+	if ok, err := ts.AcceptInventory(context.Background(), endpoint, uint64(time.Now().Add(time.Minute).Unix()), time.Now(), nil); err != nil || !ok {
+		t.Fatalf("inventory after reconnecting: %v %v", ok, err)
+	}
+	if s, _ := ts.EndpointState(context.Background(), endpoint); s != "active" {
+		t.Fatalf("reconnected endpoint is %s", s)
+	}
+}
+
+// dispatchOn claims the endpoint for session and names the command on it, as a connection does
+// before it sends the frame.
+func dispatchOn(t *testing.T, ts TenancyStore, endpoint, command, session string) {
+	t.Helper()
+	if err := ts.ClaimEndpointSession(context.Background(), endpoint, session); err != nil {
+		t.Fatal(err)
+	}
+	mustName(t)(ts.MarkCommandDispatched(context.Background(), command, session))
 }
