@@ -32,7 +32,12 @@ const (
 
 // agentConn is one live socket. The registry holds at most one per endpoint.
 type agentConn struct {
-	nonce          []byte
+	nonce []byte
+	// session names this connection in the store: the endpoint row while it holds the endpoint,
+	// and every command and deployment handed to it. ready is set once the endpoint row names
+	// it; until then it holds the slot but is not connected and takes no frames.
+	session        string
+	ready          atomic.Bool
 	endpointID     string
 	organizationID string
 	environmentID  string
@@ -41,6 +46,8 @@ type agentConn struct {
 	ip             string
 	conn           *websocket.Conn
 	send           chan protocol.Envelope
+	queueMu        sync.Mutex
+	ended          bool // set by markOffline before its writes; enqueue then refuses
 	closed         chan struct{}
 	closeOnce      sync.Once
 	reason         string
@@ -49,6 +56,30 @@ type agentConn struct {
 	carried        map[string]struct{} // command IDs this socket took and has not answered
 	lastMetrics    time.Time           // last metrics frame handed to the store; loop goroutine only
 	skewRaised     bool                // generation_rejected raised this session; loop goroutine only
+}
+
+// enqueue queues e unless the connection has ended or its queue is full, and says whether it
+// did. markOffline sets ended under the same lock before any of its writes, so a frame for work
+// named on this connection is either queued before those writes, which then abandon the work,
+// or refused.
+func (c *agentConn) enqueue(e protocol.Envelope) bool {
+	c.queueMu.Lock()
+	defer c.queueMu.Unlock()
+	if c.ended {
+		return false
+	}
+	select {
+	case c.send <- e:
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *agentConn) end() {
+	c.queueMu.Lock()
+	c.ended = true
+	c.queueMu.Unlock()
 }
 
 func (c *agentConn) carry(id string) {
@@ -97,7 +128,7 @@ func (s *Server) settleCarried(ctx context.Context, endpointID string, ids []str
 	var left []string
 	for _, id := range ids {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), frameBudget)
-		if err := s.store.Tenancy().SettleCommand(wctx, endpointID, id, protocol.OutcomeUnknown, "the connection ended before a result arrived"); err != nil {
+		if err := s.store.Tenancy().SettleCommand(wctx, endpointID, id, protocol.OutcomeUnknown, store.AbandonedDetail); err != nil {
 			left = append(left, id)
 		}
 		cancel()
@@ -133,6 +164,33 @@ func (c *agentConn) close(reason string) {
 type agentRegistry struct {
 	mu    sync.Mutex
 	conns map[string]*agentConn
+	// claims serializes, per endpoint, a connection's "do I still hold the slot?" with its claim
+	// write (Server.claimEndpoint). One mutex per endpoint that ever connected, kept for the
+	// life of the process: endpoints are enrolled identities, so the map stays small.
+	claims map[string]*sync.Mutex
+}
+
+// lockClaim takes the endpoint's claim lock and returns its unlock.
+func (r *agentRegistry) lockClaim(id string) (unlock func()) {
+	r.mu.Lock()
+	if r.claims == nil {
+		r.claims = map[string]*sync.Mutex{}
+	}
+	m := r.claims[id]
+	if m == nil {
+		m = &sync.Mutex{}
+		r.claims[id] = m
+	}
+	r.mu.Unlock()
+	m.Lock()
+	return m.Unlock
+}
+
+// holds reports whether c still holds its endpoint's slot.
+func (r *agentRegistry) holds(c *agentConn) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.conns[c.endpointID] == c
 }
 
 // add registers c, or returns the incumbent socket that already holds the endpoint.
@@ -150,12 +208,17 @@ func (r *agentRegistry) add(c *agentConn) (incumbent *agentConn) {
 }
 
 // replace hands the endpoint from old to c in one step, so old's unwind never sees the slot
-// empty and marks a live endpoint offline. It fails when a third socket took the slot.
+// empty and marks a live endpoint offline. It fails when a third socket took the slot. old is
+// marked ended in the same step (lock order: registry, then the connection's queue), so it
+// refuses frames from here on rather than until its loop reaches markOffline.
 func (r *agentRegistry) replace(old, c *agentConn) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if cur := r.conns[c.endpointID]; cur != old && cur != nil {
 		return false
+	}
+	if old != nil {
+		old.end()
 	}
 	r.conns[c.endpointID] = c
 	return true
@@ -178,9 +241,17 @@ func (r *agentRegistry) closeEndpoint(id, reason string) {
 	}
 }
 
+// live is the endpoint's connection once it is ready; the caller holds r.mu.
+func (r *agentRegistry) live(id string) *agentConn {
+	if c := r.conns[id]; c != nil && c.ready.Load() {
+		return c
+	}
+	return nil
+}
+
 func (r *agentRegistry) notify(id string, e protocol.Envelope) {
 	r.mu.Lock()
-	c := r.conns[id]
+	c := r.live(id)
 	r.mu.Unlock()
 	if c != nil {
 		select {
@@ -190,45 +261,26 @@ func (r *agentRegistry) notify(id string, e protocol.Envelope) {
 	}
 }
 
-// deliver queues a frame for one endpoint and says whether it was taken. notify may drop a
-// frame the agent can do without; a command cannot be dropped quietly, because the record of it
-// is already durable and would sit in flight until something abandoned it.
+// deliver queues a frame for one endpoint and says whether it was taken. It is for frames the
+// store does not track (log requests, inventory refreshes); tracked work goes through
+// Server.handOffDeployment and Server.handOffCommand, which name the connection first.
 func (r *agentRegistry) deliver(id string, e protocol.Envelope) bool {
-	r.mu.Lock()
-	c := r.conns[id]
-	r.mu.Unlock()
-	if c == nil {
-		return false
-	}
-	select {
-	case c.send <- e:
-		return true
-	default:
-		return false
-	}
+	c := r.connection(id, "")
+	return c != nil && c.enqueue(e)
 }
 
-// deliverCommand is deliver for a command frame. The command is recorded on the socket that
-// takes it while the registry lock is held, the lock replace and remove take too, so whichever
-// socket carried it settles it when that socket ends, even with a successor holding the
-// endpoint by then and whether or not the dispatch mark was written.
-func (r *agentRegistry) deliverCommand(endpoint, id string, e protocol.Envelope) bool {
+// connection is the endpoint's live connection, nil when there is none. A non-empty command ID
+// is recorded on that connection while the registry lock is held, the lock replace and remove
+// take too, so whichever socket carried it settles it when that socket ends, even with a
+// successor holding the endpoint by then.
+func (r *agentRegistry) connection(id, command string) *agentConn {
 	r.mu.Lock()
-	c := r.conns[endpoint]
-	if c != nil {
-		c.carry(id)
+	defer r.mu.Unlock()
+	c := r.live(id)
+	if c != nil && command != "" {
+		c.carry(command)
 	}
-	r.mu.Unlock()
-	if c == nil {
-		return false
-	}
-	select {
-	case c.send <- e:
-		return true
-	default:
-		c.answered(id)
-		return false
-	}
+	return c
 }
 
 func (r *agentRegistry) closeAll(reason string) {
@@ -243,12 +295,12 @@ func (r *agentRegistry) closeAll(reason string) {
 	}
 }
 
-// Connected reports whether an endpoint holds a live socket; tests and status screens use it.
+// Connected reports whether an endpoint holds a live socket that has claimed it in the store;
+// tests and status screens use it.
 func (s *Server) Connected(endpointID string) bool {
 	s.agents.mu.Lock()
 	defer s.agents.mu.Unlock()
-	_, live := s.agents.conns[endpointID]
-	return live
+	return s.agents.live(endpointID) != nil
 }
 
 func envelope(typ string, payload any) protocol.Envelope {
@@ -300,7 +352,7 @@ func (s *Server) agentConnect(w http.ResponseWriter, r *http.Request, limitKey s
 		return
 	}
 	conn.SetReadLimit(agentFrameLimit)
-	c := &agentConn{nonce: nonce, endpointID: identity.Endpoint.ID, organizationID: identity.Endpoint.OrganizationID, environmentID: identity.Endpoint.EnvironmentID, fingerprint: identity.Fingerprint, runtime: identity.Endpoint.Runtime, ip: s.requestIP(r), conn: conn, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
+	c := &agentConn{nonce: nonce, session: uuid.NewString(), endpointID: identity.Endpoint.ID, organizationID: identity.Endpoint.OrganizationID, environmentID: identity.Endpoint.EnvironmentID, fingerprint: identity.Fingerprint, runtime: identity.Endpoint.Runtime, ip: s.requestIP(r), conn: conn, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
 	if incumbent := s.agents.add(c); incumbent != nil {
 		// The incumbent may be a socket the network dropped without a FIN: the agent gives up
 		// after two heartbeats and redials before the server's three-heartbeat timeout. Probe
@@ -335,6 +387,22 @@ admitted:
 	defer s.markOffline(ctx, c)
 	if s.stopping.Load() {
 		conn.Close(websocket.StatusGoingAway, protocol.CloseShutdown)
+		return
+	}
+	// The endpoint row names this connection before it counts as connected or takes any work,
+	// so a predecessor's late end, which writes only under its own session, cannot mark it
+	// offline or abandon what it carries. A store that cannot take the claim ends the
+	// connection like any other store failure: the agent redials, and the slot is freed with
+	// nothing written, since the row still names the predecessor.
+	held, err := s.claimEndpoint(ctx, c)
+	if err != nil {
+		log.Printf("agent %s: could not record the connection: %v", c.endpointID, err)
+		conn.Close(websocket.StatusTryAgainLater, protocol.CloseProtocol)
+		return
+	}
+	if !held {
+		// Evicted before it claimed: the successor owns the row, and this connection writes nothing.
+		conn.Close(websocket.StatusPolicyViolation, protocol.CloseTimeout)
 		return
 	}
 	_ = s.store.Tenancy().RecordAgentConnect(ctx, &identity.Endpoint, s.requestIP(r), "success", "")
@@ -473,14 +541,110 @@ func (s *Server) serveAgent(ctx context.Context, c *agentConn, pending bool) {
 	}
 }
 
+// claimEndpoint writes c's session on the endpoint row while c still holds the registry slot,
+// and only then makes c ready. The check and the write run under the endpoint's claim lock: a
+// connection evicted before it claims finds the slot gone and writes nothing (held false), and
+// one evicted while it writes finishes before its successor, whose own claim waits for the lock
+// and lands last. KyYard runs as one process, so an in-process lock is enough.
+func (s *Server) claimEndpoint(ctx context.Context, c *agentConn) (held bool, err error) {
+	if s.beforeClaim != nil {
+		s.beforeClaim(c.endpointID)
+	}
+	unlock := s.agents.lockClaim(c.endpointID)
+	defer unlock()
+	if !s.agents.holds(c) {
+		return false, nil
+	}
+	if err := s.store.Tenancy().ClaimEndpointSession(ctx, c.endpointID, c.session); err != nil {
+		return true, err
+	}
+	c.ready.Store(true)
+	return true, nil
+}
+
+// errNotSent is tracked work named on a connection whose queue then refused the frame: the
+// connection had ended or its queue was full. The caller fails the record.
+var errNotSent = errors.New("the frame could not be queued")
+
+// handOffDeployment sends an applying deployment's frame to the endpoint's live connection. The
+// connection's session is written on the row first, in one statement that holds only while the
+// endpoint row still names that session, and the frame is queued after. The connection's end
+// marks itself ended before it abandons what carries its session, so either the row was named
+// in time to be abandoned, or the queue refuses the frame. store.ErrEndpointOffline: no
+// connection, or the endpoint row names another one; nothing was named or sent. errNotSent:
+// not queued. Either way the caller fails the row.
+func (s *Server) handOffDeployment(ctx context.Context, endpointID, id string, e protocol.Envelope) error {
+	c := s.agents.connection(endpointID, "")
+	if c == nil {
+		return store.ErrEndpointOffline
+	}
+	named, err := s.store.Tenancy().MarkDeploymentDispatched(ctx, id, c.session)
+	return s.queueNamed(c, id, e, named, err)
+}
+
+// handOffCommand is handOffDeployment for a command row. A carried command (one a result frame
+// settles) is also recorded on the connection (agentRegistry.connection) and taken off it again
+// when it is not sent; a direct command is settled from deployment.result and is not carried.
+func (s *Server) handOffCommand(ctx context.Context, endpointID, id string, e protocol.Envelope, carried bool) error {
+	carry := ""
+	if carried {
+		carry = id
+	}
+	c := s.agents.connection(endpointID, carry)
+	if c == nil {
+		return store.ErrEndpointOffline
+	}
+	named, err := s.store.Tenancy().MarkCommandDispatched(ctx, id, c.session)
+	err = s.queueNamed(c, id, e, named, err)
+	if err != nil && carried {
+		c.answered(id)
+	}
+	return err
+}
+
+// writeUnsent answers tracked work that was not sent: 409 endpoint_offline when no connection
+// held the endpoint, else 409 deployment_not_sent with message.
+func (s *Server) writeUnsent(w http.ResponseWriter, err error, message string) {
+	if errors.Is(err, store.ErrEndpointOffline) {
+		s.tenantError(w, store.ErrEndpointOffline)
+		return
+	}
+	s.writeJSON(w, http.StatusConflict, map[string]string{"error": message, "code": "deployment_not_sent"})
+}
+
+// queueNamed queues the frame of work the store named on c (named), or says why it did not.
+func (s *Server) queueNamed(c *agentConn, id string, e protocol.Envelope, named bool, err error) error {
+	if err != nil {
+		// Whether the name landed is unknown; the frame is not sent, and the caller fails the row.
+		log.Printf("agent %s: naming the connection on %s: %v", c.endpointID, id, err)
+		return errNotSent
+	}
+	if !named {
+		return store.ErrEndpointOffline
+	}
+	if s.handOffStep != nil {
+		s.handOffStep(c.endpointID, "named")
+	}
+	if !c.enqueue(e) {
+		return errNotSent
+	}
+	if s.handOffStep != nil {
+		s.handOffStep(c.endpointID, "queued")
+	}
+	return nil
+}
+
 // markOffline ends a session: the slot is freed first so a reconnecting agent never waits on
-// the writer lock and reads as its own duplicate, and the offline write is skipped when a
-// successor already holds the endpoint, so a late write cannot demote a live session. The
-// detached context is bounded.
+// the writer lock and reads as its own duplicate. The offline and abandon writes carry this
+// connection's session, so a late write cannot demote a live successor or abandon its work.
+// The detached context is bounded.
 func (s *Server) markOffline(ctx context.Context, c *agentConn) {
 	s.agents.remove(c)
+	// From here on no frame is queued on this connection (enqueue), so work named on it after
+	// the writes below is refused and failed by its sender rather than left in flight.
+	c.end()
 	// What this socket carried and never answered cannot be answered by a successor, which never
-	// heard of it: settle it unknown here, before the early return below.
+	// heard of it: settle it unknown here.
 	if ids := c.unanswered(); len(ids) > 0 {
 		if left := s.settleCarried(ctx, c.endpointID, ids); len(left) > 0 && !s.stopping.Load() {
 			// The store refused: keep trying, so a slow database cannot leave them in flight
@@ -495,24 +659,35 @@ func (s *Server) markOffline(ctx context.Context, c *agentConn) {
 			}()
 		}
 	}
-	if s.Connected(c.endpointID) {
-		// A successor already holds the endpoint -- an evicted socket unwinding, which is an
-		// ordinary flow -- so nothing here has been lost, and the readers attached to the
-		// live session must not be told the endpoint disconnected.
+	if !s.Connected(c.endpointID) {
+		// A reader waiting on this endpoint is waiting on a socket that has gone. Telling it so
+		// is the honest answer; leaving the request open until its own timeout is not. With a
+		// successor holding the endpoint -- an evicted socket unwinding, an ordinary flow -- the
+		// readers attached to the live session must not be told the endpoint disconnected.
+		s.logs.closeEndpointStreams(c.endpointID, "the endpoint disconnected")
+	}
+	if !c.ready.Load() {
+		// It never claimed the endpoint row and was never handed work, so nothing carries its
+		// session: there is nothing to mark.
 		return
 	}
-	// A reader waiting on this endpoint is waiting on a socket that has gone. Telling it so
-	// is the honest answer; leaving the request open until its own timeout is not.
-	s.logs.closeEndpointStreams(c.endpointID, "the endpoint disconnected")
+	if s.beforeOfflineWrites != nil {
+		if after := s.beforeOfflineWrites(c.endpointID); after != nil {
+			defer after()
+		}
+	}
+	// Each write below matches only this connection's session, one statement each, with no
+	// check before it: a successor that already claimed the endpoint, and the work it took,
+	// are not touched however late these land.
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), frameBudget)
 	defer cancel()
-	_ = s.store.Tenancy().MarkEndpointOffline(wctx, c.endpointID)
-	// Anything dispatched and unanswered is now unknown. The connection ending is not
-	// evidence the work did not happen, and nothing is retried on its own.
-	if n, err := s.store.Tenancy().AbandonCommands(wctx, c.endpointID); err == nil && n > 0 {
+	_ = s.store.Tenancy().MarkEndpointOffline(wctx, c.endpointID, c.session)
+	// Anything this connection took and never answered is now unknown. The connection ending is
+	// not evidence the work did not happen, and nothing is retried on its own.
+	if n, err := s.store.Tenancy().AbandonCommands(wctx, c.endpointID, c.session); err == nil && n > 0 {
 		log.Printf("agent %s: %d commands left unknown when the connection ended", c.endpointID, n)
 	}
-	if n, err := s.store.Tenancy().AbandonDeployments(wctx, c.endpointID); err == nil && n > 0 {
+	if n, err := s.store.Tenancy().AbandonDeployments(wctx, c.session); err == nil && n > 0 {
 		log.Printf("agent %s: %d deployments left unknown when the connection ended", c.endpointID, n)
 	}
 }

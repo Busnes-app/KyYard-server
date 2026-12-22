@@ -642,17 +642,21 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 		Endpoint: cmd.EndpointID, Deadline: cmd.Deadline, Action: cmd.Action,
 		Container: cmd.ContainerID, Reference: cmd.Reference, Expects: cmd.Expects,
 	})
-	if !s.agents.deliverCommand(id, cmd.ID, frame) {
+	if err := s.handOffCommand(context.WithoutCancel(r.Context()), id, cmd.ID, frame, true); err != nil {
 		// Never sent, so nothing needs reconciling: say so plainly rather than leaving a row
-		// in flight that an operator would have to chase.
-		_ = s.store.Tenancy().SettleCommand(r.Context(), id, cmd.ID, protocol.OutcomeFailed, "the endpoint was not connected")
+		// in flight that an operator would have to chase. An unknown the connection's end wrote
+		// meanwhile becomes failed too: the frame certainly did not leave.
+		detail := "the endpoint was not connected"
+		if !errors.Is(err, store.ErrEndpointOffline) {
+			detail = "the command could not be sent to the endpoint"
+		}
+		if err := s.store.Tenancy().FailUnsentCommand(context.WithoutCancel(r.Context()), id, cmd.ID, detail); err != nil {
+			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
+		}
 		cmd.Outcome = protocol.OutcomeFailed
-		cmd.Detail = "the endpoint was not connected"
+		cmd.Detail = detail
 		s.writeJSON(w, http.StatusConflict, cmd)
 		return
-	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID); err != nil {
-		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)
 }

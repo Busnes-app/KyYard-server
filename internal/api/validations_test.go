@@ -872,7 +872,16 @@ func TestValidationRollbackFailures(t *testing.T) {
 		v := newValidationHost(t)
 		v.obs.on(newContainer, health("unhealthy"))
 		id, _ := v.automate(t)
-		v.faulty().afterApply = func() { v.disconnect(t) }
+		// The connection ends after the rollback is named on it and before its frame is
+		// queued: the queue refuses it.
+		ended := make(chan struct{})
+		api.SetBeforeOfflineWritesForTest(v.s, func(string) func() { close(ended); return nil })
+		api.SetHandOffStepForTest(v.s, func(_, step string) {
+			if step == "named" {
+				v.sock.conn.CloseNow()
+				<-ended
+			}
+		})
 		v.at(t, id, afterGrace)
 		check(t, v, id, store.RollbackNotSent, true, 3)
 		if state := v.deploymentState(t, v.validation(t, id).Rollback.DeploymentID); state != "failed" {

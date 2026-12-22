@@ -170,10 +170,46 @@ func (t *tenancyStore) ReadInventory(ctx context.Context, a TenantAccess, endpoi
 	return inv, nil
 }
 
+// ClaimEndpointSession names session as the connection holding the endpoint. A connection
+// claims before it counts as connected or takes any work, so a predecessor's late
+// MarkEndpointOffline, which matches only its own session, can no longer change the row. In
+// the same transaction it abandons, as a connection's end does, the endpoint's commands and
+// applying deployments still in flight under any other session: only one connection holds an
+// endpoint, so nothing can answer them any more, and a predecessor whose own end failed to
+// write would otherwise leave them in flight (a direct command blocking the next one) until
+// their deadline or a restart. The new session has taken nothing yet, and the filter
+// excludes it anyway.
+func (t *tenancyStore) ClaimEndpointSession(ctx context.Context, endpointID, session string) error {
+	if session == "" {
+		return ErrInvalid
+	}
+	tx, err := t.store.beginTx(ctx, true)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET session_id=? WHERE id=?`), session, endpointID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return errors.Join(ErrNotFound, err)
+	}
+	if _, err := t.abandonCommandsTx(ctx, tx, endpointID, `session_id<>?`, session); err != nil {
+		return err
+	}
+	if _, err := t.systemTransitionTx(ctx, tx, `endpoint_id=? AND session_id<>'' AND session_id<>? AND state='applying'`, []any{endpointID, session}, `state='unknown',detail=?`, []any{AbandonedDetail}, "abandoned", auditResults[protocol.OutcomeUnknown]); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // MarkEndpointOffline is the transport telling the truth about reachability; freshness stays
-// in inventory_generation and last_seen_at.
-func (t *tenancyStore) MarkEndpointOffline(ctx context.Context, endpointID string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET state='offline' WHERE id=? AND state='active'`), endpointID)
+// in inventory_generation and last_seen_at. Only the connection that still holds the endpoint
+// (session) can mark it: one statement, so a successor's claim either came first and this
+// matches nothing, or comes after and its own inventory makes the endpoint active again.
+func (t *tenancyStore) MarkEndpointOffline(ctx context.Context, endpointID, session string) error {
+	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET state='offline' WHERE id=? AND session_id=? AND session_id<>'' AND state='active'`), endpointID, session)
 	return err
 }
 

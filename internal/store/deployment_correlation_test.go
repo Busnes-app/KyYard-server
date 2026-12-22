@@ -69,32 +69,51 @@ func TestDeploymentCorrelationFollowsThePlan(t *testing.T) {
 // Abandoning, refusing and failing a deployment audit under its plan's correlation ID too.
 func TestSystemTransitionsCarryThePlanCorrelation(t *testing.T) {
 	t.Parallel()
-	st, a, app, endpoint, _, _, d, key := applyFixture(t)
 	ctx := context.Background()
-	ts := st.Tenancy()
-	if d.CorrelationID != "test-request" {
-		t.Fatalf("the fixture plans under %q", d.CorrelationID)
+	// applied plans and applies a fixture's deployment under its own request ID, then ends the
+	// connection it went out on, which abandons the deployment to unknown.
+	applied := func() (*SQLStore, TenancyStore, string, *Deployment) {
+		st, a, app, endpoint, _, _, d, key := applyFixture(t)
+		ts := st.Tenancy()
+		if d.CorrelationID != "test-request" {
+			t.Fatalf("the fixture plans under %q", d.CorrelationID)
+		}
+		apply := a
+		apply.CorrelationID = "apply-request"
+		if _, _, err := ts.ApplyDeployment(ctx, apply, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
+			t.Fatal(err)
+		}
+		return st, ts, endpoint, d
 	}
-	apply := a
-	apply.CorrelationID = "apply-request"
-	if _, _, err := ts.ApplyDeployment(ctx, apply, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
-		t.Fatal(err)
+	audited := func(st *SQLStore, want map[string]int) {
+		t.Helper()
+		for details, n := range want {
+			var got int
+			if err := st.db.QueryRow(st.rebind(`SELECT COUNT(*) FROM audit_records WHERE correlation_id=? AND details=?`), "test-request", details).Scan(&got); err != nil || got != n {
+				t.Fatalf("%s: %d (want %d) %v", details, got, n, err)
+			}
+		}
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
-		t.Fatal(err)
-	}
+
+	// A refused result is the agent's answer: a later "not sent" leaves it alone.
+	st, ts, endpoint, d := applied()
 	if err := ts.RefuseDeploymentResult(ctx, endpoint, d.ID, "the host's result did not match the plan; inspect the host"); err != nil {
 		t.Fatal(err)
 	}
 	if err := ts.FailDeployment(ctx, d.ID, "the endpoint disconnected before the deployment was sent"); err != nil {
 		t.Fatal(err)
 	}
-	for _, details := range []string{"outcome=abandoned", "outcome=refused", "outcome=not_sent"} {
-		var n int
-		if err := st.db.QueryRow(st.rebind(`SELECT COUNT(*) FROM audit_records WHERE correlation_id=? AND details=?`), "test-request", details).Scan(&n); err != nil || n != 1 {
-			t.Fatalf("%s: %d %v", details, n, err)
-		}
+	audited(st, map[string]int{"outcome=abandoned": 1, "outcome=refused": 1, "outcome=not_sent": 0})
+
+	// The unknown the connection's end wrote becomes failed when the frame was never sent.
+	st, ts, _, d = applied()
+	if err := ts.FailDeployment(ctx, d.ID, "the endpoint disconnected before the deployment was sent"); err != nil {
+		t.Fatal(err)
 	}
+	audited(st, map[string]int{"outcome=abandoned": 1, "outcome=not_sent": 1})
 }
 
 // Without a request ID the plan mints one, and its audit row carries the same.
