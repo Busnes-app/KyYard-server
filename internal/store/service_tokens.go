@@ -126,8 +126,8 @@ func (t *tenancyStore) ClaimServiceToken(ctx context.Context, code, serviceName,
 	if err != nil {
 		return nil, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return nil, ErrForbidden
+	if err := requireRow(res, ErrForbidden); err != nil {
+		return nil, err
 	}
 	secret := make([]byte, serviceTokenBytes)
 	if _, err := rand.Read(secret); err != nil {
@@ -224,10 +224,7 @@ func (t *tenancyStore) RevokeServiceToken(ctx context.Context, a TenantAccess, i
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
-			return ErrNotFound
-		}
-		return nil
+		return requireRow(res, ErrNotFound)
 	})
 }
 

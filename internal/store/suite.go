@@ -75,8 +75,5 @@ func (s suiteStore) UpdateSuiteOperation(ctx context.Context, op *SuiteOperation
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return ErrNotFound
-	}
-	return nil
+	return requireRow(res, ErrNotFound)
 }

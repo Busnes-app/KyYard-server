@@ -284,7 +284,10 @@ WHERE id = ? AND (
 		}
 		return err
 	}
-	rows, _ := res.RowsAffected()
+	rows, err := rowsAffected(res)
+	if err != nil {
+		return err
+	}
 	if rows == 0 {
 		var owned int
 		if err := tx.QueryRowContext(ctx, u.store.rebind("SELECT COUNT(*) FROM server_settings WHERE key=?"), "installer.user."+user.ID).Scan(&owned); err != nil {
@@ -376,8 +379,8 @@ ON CONFLICT (provider, subject) DO UPDATE SET event_at = excluded.event_at WHERE
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrStaleEvent
+	if err := requireRow(res, ErrStaleEvent); err != nil {
+		return err
 	}
 	if err := apply(directoryTx{u, ctx, tx}); err != nil {
 		return err
@@ -466,7 +469,11 @@ func (u *userStore) adminQuorum(ctx context.Context, tx *sql.Tx, userID string, 
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := rowsAffected(res)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		var owned int
 		if err := tx.QueryRowContext(ctx, u.store.rebind("SELECT COUNT(*) FROM server_settings WHERE key=?"), "installer.user."+userID).Scan(&owned); err != nil {
 			return err
@@ -920,11 +927,7 @@ WHERE secret_hash = ? AND status = 'pending' AND expires_at > ?
 	if err != nil {
 		return err
 	}
-	rows, _ := res.RowsAffected()
-	if rows == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return requireRow(res, ErrNotFound)
 }
 
 func (d *deviceStore) CleanExpiredPairings(ctx context.Context) error {

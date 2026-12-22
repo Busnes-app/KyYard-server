@@ -192,8 +192,8 @@ func (t *tenancyStore) ClaimEndpointSession(ctx context.Context, endpointID, ses
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return errors.Join(ErrNotFound, err)
+	if err := requireRow(res, ErrNotFound); err != nil {
+		return err
 	}
 	if _, err := t.abandonCommandsTx(ctx, tx, endpointID, `session_id<>?`, session); err != nil {
 		return err
