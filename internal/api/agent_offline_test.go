@@ -11,7 +11,22 @@ import (
 	"github.com/Busnes-app/kyyard-server/internal/config"
 	"github.com/Busnes-app/kyyard-server/internal/store"
 	"github.com/Busnes-app/kyyard-server/internal/testdb"
+	"github.com/google/uuid"
 )
+
+// claimed gives c a session, names it on the endpoint row and marks it ready, as the connect
+// path does once c holds the slot.
+func claimed(t *testing.T, s *Server, c *agentConn) *agentConn {
+	t.Helper()
+	if c.session == "" {
+		c.session = uuid.NewString()
+	}
+	if err := s.store.Tenancy().ClaimEndpointSession(context.Background(), c.endpointID, c.session); err != nil {
+		t.Fatal(err)
+	}
+	c.ready.Store(true)
+	return c
+}
 
 // A predecessor's offline write must not demote the successor that now holds the endpoint.
 func TestMarkOfflineSkipsWhenASuccessorHoldsTheEndpoint(t *testing.T) {
@@ -61,12 +76,14 @@ func TestMarkOfflineSkipsWhenASuccessorHoldsTheEndpoint(t *testing.T) {
 	if s.agents.add(first) != nil {
 		t.Fatal("first add")
 	}
+	claimed(t, s, first)
 	// The successor takes the slot while the predecessor is still finishing up.
 	s.agents.remove(first)
 	second := &agentConn{endpointID: e.ID, closed: make(chan struct{})}
 	if s.agents.add(second) != nil {
 		t.Fatal("second add")
 	}
+	claimed(t, s, second)
 	if ok, err := ts.AcceptInventory(ctx, e.ID, 5, time.Now(), nil); err != nil || !ok {
 		t.Fatalf("inventory: %v %v", ok, err)
 	}

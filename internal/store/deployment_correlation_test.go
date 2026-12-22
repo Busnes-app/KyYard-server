@@ -80,7 +80,7 @@ func TestSystemTransitionsCarryThePlanCorrelation(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, apply, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	if err := ts.RefuseDeploymentResult(ctx, endpoint, d.ID, "the host's result did not match the plan; inspect the host"); err != nil {

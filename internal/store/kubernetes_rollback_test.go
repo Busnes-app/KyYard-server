@@ -159,7 +159,7 @@ func TestClusterRollbackTarget(t *testing.T) {
 		},
 		"a later unknown apply": func(t *testing.T, st *SQLStore, a TenantAccess, app *Application, cluster string) {
 			laterApply(t, st, a, app)
-			if _, err := st.Tenancy().AbandonDeployments(context.Background(), cluster); err != nil {
+			if _, err := abandonConnection(context.Background(), st.Tenancy(), cluster); err != nil {
 				t.Fatal(err)
 			}
 		},

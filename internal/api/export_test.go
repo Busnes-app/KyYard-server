@@ -88,6 +88,12 @@ func SetDigestResolverForTest(s *Server, r store.DigestResolver) { s.digestResol
 func SetAllowPrivilegedForTest(s *Server, on bool) { s.config.Container.AllowPrivileged = on }
 
 // SetPlanInspectorForTest replaces the agent round trip of each plan-time inspection. Test-only.
+// SetBeforeOfflineWritesForTest runs f in each claimed connection's end between freeing the slot
+// and writing offline and abandoned work; the func f returns, if any, runs after those writes.
+func SetBeforeOfflineWritesForTest(s *Server, f func(endpointID string) (after func())) {
+	s.beforeOfflineWrites = f
+}
+
 func SetPlanInspectorForTest(s *Server, f func(context.Context, protocol.InspectionTarget) (protocol.ContainerInspection, error)) {
 	s.planInspector = f
 }

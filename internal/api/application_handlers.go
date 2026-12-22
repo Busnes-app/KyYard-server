@@ -385,13 +385,15 @@ func (s *Server) handleApplyDeployment(w http.ResponseWriter, r *http.Request, a
 		s.tenantError(w, err)
 		return
 	}
-	if !s.agents.deliver(plan.EndpointID, envelope(protocol.TypeDeploymentApply, req)) {
+	session := s.agents.dispatch(plan.EndpointID, envelope(protocol.TypeDeploymentApply, req))
+	if session == "" {
 		if err := s.store.Tenancy().FailDeployment(context.WithoutCancel(r.Context()), applied.ID, "the endpoint disconnected before the deployment was sent"); err != nil {
 			log.Printf("deployment %s: recording an unsent frame: %v", applied.ID, err)
 		}
 		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "The deployment could not be sent to the endpoint", "code": "deployment_not_sent"})
 		return
 	}
+	s.markDeploymentDispatched(context.WithoutCancel(r.Context()), applied.ID, session)
 	s.writeJSON(w, http.StatusAccepted, applied)
 }
 
@@ -432,12 +434,14 @@ func (s *Server) handleRemoveApplication(w http.ResponseWriter, r *http.Request,
 		s.tenantError(w, err)
 		return
 	}
-	if !s.agents.deliver(removing.EndpointID, envelope(protocol.TypeDeploymentRemove, req)) {
+	session := s.agents.dispatch(removing.EndpointID, envelope(protocol.TypeDeploymentRemove, req))
+	if session == "" {
 		if err := s.store.Tenancy().FailDeployment(context.WithoutCancel(r.Context()), removing.ID, "the endpoint disconnected before the removal was sent"); err != nil {
 			log.Printf("deployment %s: recording an unsent frame: %v", removing.ID, err)
 		}
 		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "The removal could not be sent to the endpoint", "code": "deployment_not_sent"})
 		return
 	}
+	s.markDeploymentDispatched(context.WithoutCancel(r.Context()), removing.ID, session)
 	s.writeJSON(w, http.StatusAccepted, removing)
 }

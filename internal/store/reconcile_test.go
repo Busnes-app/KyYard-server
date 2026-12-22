@@ -44,7 +44,7 @@ func TestReconcileAfterStartSettlesInFlightCommands(t *testing.T) {
 	e1 := reconcileEndpoint(t, st, a, "host-1")
 	e2 := reconcileEndpoint(t, st, a, "host-2")
 	dispatched := reconcileCommand(t, st, a, e1)
-	if err := ts.MarkCommandDispatched(ctx, dispatched.ID); err != nil {
+	if err := ts.MarkCommandDispatched(ctx, dispatched.ID, testSession); err != nil {
 		t.Fatal(err)
 	}
 	pending := reconcileCommand(t, st, a, e1)
@@ -125,7 +125,7 @@ func TestReconcileAfterStartHonoursFirstAnswer(t *testing.T) {
 	ts := st.Tenancy()
 	e := reconcileEndpoint(t, st, a, "host-1")
 	cmd := reconcileCommand(t, st, a, e)
-	if err := ts.MarkCommandDispatched(ctx, cmd.ID); err != nil {
+	if err := ts.MarkCommandDispatched(ctx, cmd.ID, testSession); err != nil {
 		t.Fatal(err)
 	}
 	if err := ts.SettleCommand(ctx, e, cmd.ID, protocol.OutcomeSucceeded, "ok"); err != nil {

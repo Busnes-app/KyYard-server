@@ -74,9 +74,13 @@ type Server struct {
 	stopDetached context.CancelFunc
 	stopping     atomic.Bool
 	agents       agentRegistry
-	logs         *logRegistry
-	execs        execRegistry
-	inspections  inspectionRegistry
+	// beforeOfflineWrites, when set by a test, runs in a connection's end after its slot is
+	// freed and before its offline and abandon writes: a fixed point to land them late. The
+	// func it returns, if any, runs once those writes are done.
+	beforeOfflineWrites func(endpointID string) (after func())
+	logs                *logRegistry
+	execs               execRegistry
+	inspections         inspectionRegistry
 	// configurations admits configuration reads.
 	configurations inspectionRegistry
 	// imageChecks holds "org/env/app" while an update check runs; one process is the supported

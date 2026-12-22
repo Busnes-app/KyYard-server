@@ -97,6 +97,7 @@ func TestAnEvictedSocketLeavesTheSuccessorsReadersAlone(t *testing.T) {
 	t.Parallel()
 	s := &Server{logs: newLogRegistry()}
 	successor := &agentConn{endpointID: "ep1"}
+	successor.ready.Store(true)
 	if incumbent := s.agents.add(successor); incumbent != nil {
 		t.Fatal("the registry was not empty")
 	}

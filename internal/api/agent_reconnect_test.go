@@ -74,6 +74,7 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	if s.agents.add(incumbent) != nil {
 		t.Fatal("registry not empty")
 	}
+	claimed(t, s, incumbent)
 	httpSrv := httptest.NewServer(s)
 	defer httpSrv.Close()
 	u, _ := url.Parse(httpSrv.URL)
@@ -114,7 +115,7 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.agents.deliverCommand(e.ID, carried.ID, envelope(protocol.TypeCommand, protocol.Command{ID: carried.ID})) {
+	if s.agents.deliverCommand(e.ID, carried.ID, envelope(protocol.TypeCommand, protocol.Command{ID: carried.ID})) == "" {
 		t.Fatal("the incumbent did not take the command")
 	}
 
@@ -164,7 +165,7 @@ func TestReconnectAfterSilentDropIsNotADuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.agents.deliverCommand(e.ID, live.ID, envelope(protocol.TypeCommand, protocol.Command{ID: live.ID})) {
+	if s.agents.deliverCommand(e.ID, live.ID, envelope(protocol.TypeCommand, protocol.Command{ID: live.ID})) == "" {
 		t.Fatal("the successor did not take the command")
 	}
 	s.markOffline(ctx, incumbent)
@@ -314,6 +315,7 @@ func TestDuplicateConnectionEventIsRecordedOnce(t *testing.T) {
 	if s.agents.add(incumbent) != nil {
 		t.Fatal("registry not empty")
 	}
+	claimed(t, s, incumbent)
 	httpSrv := httptest.NewServer(s)
 	defer httpSrv.Close()
 	u, _ := url.Parse(httpSrv.URL)
@@ -422,13 +424,15 @@ func TestEvictedSocketCommandsSettleAfterAStoreRefusal(t *testing.T) {
 	}
 	gone := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
 	s.agents.add(gone)
-	if !s.agents.deliverCommand(e.ID, cmd.ID, envelope(protocol.TypeCommand, protocol.Command{ID: cmd.ID})) {
+	claimed(t, s, gone)
+	if s.agents.deliverCommand(e.ID, cmd.ID, envelope(protocol.TypeCommand, protocol.Command{ID: cmd.ID})) == "" {
 		t.Fatal("the socket did not take the command")
 	}
 	successor := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
 	if !s.agents.replace(gone, successor) {
 		t.Fatal("replace")
 	}
+	claimed(t, s, successor)
 	old := carriedRetry
 	carriedRetry = 20 * time.Millisecond
 	t.Cleanup(func() { carriedRetry = old })
@@ -455,10 +459,10 @@ func TestEvictedSocketCommandsSettleAfterAStoreRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}
-	if !s.agents.replace(successor, second) || !s.agents.deliverCommand(e.ID, stuck.ID, envelope(protocol.TypeCommand, protocol.Command{ID: stuck.ID})) {
+	if !s.agents.replace(successor, claimed(t, s, second)) || s.agents.deliverCommand(e.ID, stuck.ID, envelope(protocol.TypeCommand, protocol.Command{ID: stuck.ID})) == "" {
 		t.Fatal("the second socket did not take the command")
 	}
-	s.agents.replace(second, &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})})
+	s.agents.replace(second, claimed(t, s, &agentConn{endpointID: e.ID, send: make(chan protocol.Envelope, 8), closed: make(chan struct{})}))
 	flaky.n.Store(1 << 30)
 	s.markOffline(ctx, second)
 	time.Sleep(3 * carriedRetry)

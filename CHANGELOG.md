@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A dropped agent connection no longer knocks out its replacement.** When an agent reconnected
+  quickly, the old connection's clean-up could land after the new one had taken over, mark the
+  endpoint offline while it was connected and settle the new connection's commands and
+  deployments as `unknown`; an operation could then fail with `adoption_changed` or
+  `endpoint_offline` against a live host. Each connection now carries its own session, and its
+  clean-up touches only the endpoint state, commands and deployments of that session. Database
+  migration 49 adds the session columns; it runs on a server with work in flight, and rows from
+  before it are settled as before (commands at start, deployments by their deadline). No
+  configuration change.
+
 - **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
   10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest
   dropped to make room. Starts now allow `KY_RATE_LIMIT_SSO_START_PER_MINUTE` per IPv4 address

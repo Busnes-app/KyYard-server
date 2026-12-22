@@ -209,10 +209,11 @@ func (t *tenancyStore) CreateCommand(ctx context.Context, a TenantAccess, endpoi
 	return cmd, nil
 }
 
-// MarkCommandDispatched records that the frame reached the socket. Until this is set the
-// command was never sent; a restart settles it as unknown so it stops looking pending.
-func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=? WHERE id=? AND dispatched_at IS NULL`), time.Now().UTC(), id)
+// MarkCommandDispatched records that the frame reached the socket of the connection session.
+// Until this is set the command was never sent; a restart settles it as unknown so it stops
+// looking pending. Only that connection's end abandons it.
+func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id, session string) error {
+	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=?, session_id=? WHERE id=? AND dispatched_at IS NULL`), time.Now().UTC(), session, id)
 	return err
 }
 
@@ -231,24 +232,25 @@ func (t *tenancyStore) SettleCommand(ctx context.Context, endpointID, id, outcom
 	return err
 }
 
-// AbandonCommands settles everything still in flight for an endpoint as unknown. The socket
-// going is not evidence that the work did not happen, so the outcome says exactly that rather
-// than guessing at failure, and nothing is retried on its own. A direct command gets its
-// outcome audit row (code disconnected) like any other settle.
-func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID string) (int64, error) {
+// AbandonCommands settles everything the connection session took and has not answered as
+// unknown. The socket going is not evidence that the work did not happen, so the outcome says
+// exactly that rather than guessing at failure, and nothing is retried on its own. A direct
+// command gets its outcome audit row (code disconnected) like any other settle. Work a later
+// connection of the same endpoint took is not this connection's to abandon.
+func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID, session string) (int64, error) {
 	tx, err := t.store.beginTx(ctx, true)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	const inFlight = `endpoint_id=? AND outcome='' AND dispatched_at IS NOT NULL`
-	direct, err := t.directIDs(ctx, tx, inFlight, endpointID)
+	const inFlight = `endpoint_id=? AND session_id=? AND session_id<>'' AND outcome='' AND dispatched_at IS NOT NULL`
+	direct, err := t.directIDs(ctx, tx, inFlight, endpointID, session)
 	if err != nil {
 		return 0, err
 	}
 	now := time.Now().UTC()
 	result, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE `+inFlight),
-		protocol.OutcomeUnknown, "the connection ended before a result arrived", now, endpointID)
+		protocol.OutcomeUnknown, "the connection ended before a result arrived", now, endpointID, session)
 	if err != nil {
 		return 0, err
 	}

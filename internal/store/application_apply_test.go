@@ -253,7 +253,7 @@ func TestFailDeploymentCoversApplyingAndUnknown(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	if err := ts.FailDeployment(ctx, d.ID, "never sent"); err != nil {
@@ -323,7 +323,7 @@ func TestSettleDeploymentFromUnknownAndAbandon(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	n, err := ts.AbandonDeployments(ctx, endpoint)
+	n, err := abandonConnection(ctx, ts, endpoint)
 	if err != nil || n != 1 {
 		t.Fatalf("abandon: %d %v", n, err)
 	}
@@ -392,7 +392,7 @@ func TestLateResultSettlesPastANewerPlan(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	newer, err := ts.PlanDeployment(ctx, a, app.ID, planRequest(m), nil, imageCheckKey, false)
@@ -430,7 +430,7 @@ func TestLateResultAfterNewerApplyIsIgnored(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	newer, err := ts.PlanDeployment(ctx, a, app.ID, planRequest(m), nil, imageCheckKey, false)
@@ -503,7 +503,7 @@ func TestRefuseSupersededDeploymentResult(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	newer, err := ts.PlanDeployment(ctx, a, app.ID, planRequest(m), nil, imageCheckKey, false)
@@ -535,7 +535,7 @@ func TestLateResultAfterReleaseIsIgnored(t *testing.T) {
 	if _, _, err := ts.ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 		t.Fatal(err)
 	}
 	if err := ts.ReleaseApplication(ctx, a, app.ID, m.InstanceID, "shop"); err != nil {

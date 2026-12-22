@@ -142,14 +142,15 @@ func (s *Server) handleDirectCommand(w http.ResponseWriter, r *http.Request, a s
 		s.tenantError(w, err)
 		return
 	}
-	if !s.agents.deliver(endpoint, envelope(protocol.TypeDeploymentApply, req)) {
+	session := s.agents.dispatch(endpoint, envelope(protocol.TypeDeploymentApply, req))
+	if session == "" {
 		if err := s.store.Tenancy().FailDirectCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, "deployment_not_sent"); err != nil {
 			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
 		}
 		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "The command could not be sent to the endpoint", "code": "deployment_not_sent"})
 		return
 	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID); err != nil {
+	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID, session); err != nil {
 		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)

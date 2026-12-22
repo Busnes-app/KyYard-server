@@ -754,10 +754,24 @@ func (t *tenancyStore) RefuseDeploymentResult(ctx context.Context, endpointID, i
 	return tx.Commit()
 }
 
-// AbandonDeployments marks what was applying when the connection ended as unknown. The
-// agent keeps the real answer and re-sends it on reconnect.
-func (t *tenancyStore) AbandonDeployments(ctx context.Context, endpointID string) (int64, error) {
-	return t.systemTransition(ctx, `endpoint_id=? AND state='applying'`, endpointID, `state='unknown',detail=?`, []any{"the connection ended before a result arrived"}, "abandoned", auditResults[protocol.OutcomeUnknown])
+// MarkDeploymentDispatched records the connection session the applying deployment's frame was
+// handed to, so only that connection's end abandons it. A row whose result already arrived, or
+// that is already named, is left alone. An applying row that never gets a session (the
+// connection ended before this, or this write failed) is settled by the deadline sweep.
+func (t *tenancyStore) MarkDeploymentDispatched(ctx context.Context, id, session string) error {
+	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET session_id=? WHERE id=? AND state='applying' AND session_id=''`), session, id)
+	return err
+}
+
+// AbandonDeployments marks what the connection session was applying when it ended as unknown.
+// The agent keeps the real answer and re-sends it on reconnect, and that answer still settles
+// the row whichever connection delivers it. A later connection's deployments are not this
+// one's to abandon.
+func (t *tenancyStore) AbandonDeployments(ctx context.Context, session string) (int64, error) {
+	if session == "" {
+		return 0, nil
+	}
+	return t.systemTransition(ctx, `session_id=? AND state='applying'`, session, `state='unknown',detail=?`, []any{"the connection ended before a result arrived"}, "abandoned", auditResults[protocol.OutcomeUnknown])
 }
 
 type RemovalBody struct {

@@ -316,12 +316,14 @@ func (s *Server) performPolicyRun(ctx context.Context, a store.TenantAccess, pol
 		}
 		return store.RunFailed, applied.ID, "error"
 	}
-	if !s.agents.deliver(applied.EndpointID, envelope(protocol.TypeDeploymentApply, frame)) {
+	session := s.agents.dispatch(applied.EndpointID, envelope(protocol.TypeDeploymentApply, frame))
+	if session == "" {
 		if err := ts.FailDeployment(ctx, applied.ID, "the endpoint disconnected before the deployment was sent"); err != nil {
 			log.Printf("[POLICY] deployment %s: recording an unsent frame: %v", applied.ID, err)
 		}
 		return store.RunFailed, applied.ID, "not_sent"
 	}
+	s.markDeploymentDispatched(ctx, applied.ID, session)
 	return store.RunApplied, applied.ID, ""
 }
 

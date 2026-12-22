@@ -484,7 +484,7 @@ func TestAbandonSweepAndFailAreAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := ts.AbandonDeployments(ctx, endpoint); err != nil {
+		if _, err := abandonConnection(ctx, ts, endpoint); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -519,7 +519,7 @@ func TestAbandonSweepAndFailAreAudited(t *testing.T) {
 
 	// A removal's transitions audit as application.destroy.
 	st, _, app, endpoint, _, d = twoContainerRemoval(t)
-	if _, err := st.Tenancy().AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, st.Tenancy(), endpoint); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Tenancy().FailDeployment(ctx, d.ID, "never sent"); err != nil {
@@ -650,7 +650,7 @@ func TestRemovalRefusesOrphaningContainers(t *testing.T) {
 	if _, _, err := st.Tenancy().ApplyDeployment(ctx, a, app.ID, d.ID, "shop", key, protocol.MaxDeploymentRequestBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Tenancy().AbandonDeployments(ctx, endpoint); err != nil {
+	if _, err := abandonConnection(ctx, st.Tenancy(), endpoint); err != nil {
 		t.Fatal(err)
 	}
 	refused(t, st, a, app, m.InstanceID, "apply_outcome_unknown")

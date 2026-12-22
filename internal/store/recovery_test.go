@@ -162,7 +162,7 @@ func TestRestoreCarriesControlPlaneState(t *testing.T) {
 	// One command dispatched, one never sent.
 	dispatched, err := ts.CreateCommand(ctx, a, host.ID, protocol.ActionRestart, "shop-web", "", protocol.Expectation{})
 	mustTenant(t, err)
-	mustTenant(t, ts.MarkCommandDispatched(ctx, dispatched.ID))
+	mustTenant(t, ts.MarkCommandDispatched(ctx, dispatched.ID, "a-connection"))
 	queued, err := ts.CreateCommand(ctx, a, host.ID, protocol.ActionRestart, "blog-web", "", protocol.Expectation{})
 	mustTenant(t, err)
 

@@ -1047,7 +1047,19 @@ CREATE UNIQUE INDEX idx_deployment_validations_rollback ON deployment_validation
 	// checked against that identity, not any link at the provider. Pending provider transactions
 	// (five minutes) from before it carry none and are ended once.
 	{Version: 48, Name: "mfa_challenge_subject", SQLite: mfaChallengeSubject, Postgres: mfaChallengeSubject},
+	// Each agent connection has a session ID. The endpoint row names the connection that holds
+	// it, and a command or deployment names the connection it was handed to, so a connection's
+	// late end can mark offline or abandon only its own. Rows from before it carry '' and match
+	// no connection: commands in flight are settled at start, applying deployments by their
+	// deadline sweep, and an endpoint by its next connection.
+	{Version: 49, Name: "agent_sessions", SQLite: agentSessions, Postgres: agentSessions},
 }
+
+const agentSessions = `ALTER TABLE endpoints ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE endpoint_commands ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE deployments ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+CREATE INDEX idx_endpoint_commands_session ON endpoint_commands(session_id) WHERE session_id <> '';
+CREATE INDEX idx_deployments_session ON deployments(session_id) WHERE session_id <> '';`
 
 const mfaChallengeSubject = `DELETE FROM mfa_challenges WHERE sso_provider <> '';
 ALTER TABLE mfa_challenges ADD COLUMN sso_subject TEXT NOT NULL DEFAULT '';`

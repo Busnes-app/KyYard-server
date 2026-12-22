@@ -290,12 +290,14 @@ func (s *Server) performRollback(ctx context.Context, p store.PendingValidation)
 	if err != nil {
 		return store.RollbackFailed, rollbackCode(err)
 	}
-	if !s.agents.deliver(applied.EndpointID, envelope(protocol.TypeDeploymentApply, frame)) {
+	session := s.agents.dispatch(applied.EndpointID, envelope(protocol.TypeDeploymentApply, frame))
+	if session == "" {
 		if err := ts.FailDeployment(ctx, applied.ID, "the endpoint disconnected before the deployment was sent"); err != nil {
 			log.Printf("[VALIDATION] deployment %s: recording an unsent rollback: %v", applied.ID, err)
 		}
 		return store.RollbackFailed, store.RollbackNotSent
 	}
+	s.markDeploymentDispatched(ctx, applied.ID, session)
 	return store.RollbackApplied, ""
 }
 

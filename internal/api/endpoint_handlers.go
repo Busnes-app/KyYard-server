@@ -642,7 +642,8 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 		Endpoint: cmd.EndpointID, Deadline: cmd.Deadline, Action: cmd.Action,
 		Container: cmd.ContainerID, Reference: cmd.Reference, Expects: cmd.Expects,
 	})
-	if !s.agents.deliverCommand(id, cmd.ID, frame) {
+	session := s.agents.deliverCommand(id, cmd.ID, frame)
+	if session == "" {
 		// Never sent, so nothing needs reconciling: say so plainly rather than leaving a row
 		// in flight that an operator would have to chase.
 		_ = s.store.Tenancy().SettleCommand(r.Context(), id, cmd.ID, protocol.OutcomeFailed, "the endpoint was not connected")
@@ -651,7 +652,7 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 		s.writeJSON(w, http.StatusConflict, cmd)
 		return
 	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID); err != nil {
+	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID, session); err != nil {
 		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)

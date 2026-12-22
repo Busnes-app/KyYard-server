@@ -170,10 +170,29 @@ func (t *tenancyStore) ReadInventory(ctx context.Context, a TenantAccess, endpoi
 	return inv, nil
 }
 
+// ClaimEndpointSession names session as the connection holding the endpoint. A connection
+// claims before it counts as connected or takes any work, so a predecessor's late
+// MarkEndpointOffline, which matches only its own session, can no longer change the row.
+func (t *tenancyStore) ClaimEndpointSession(ctx context.Context, endpointID, session string) error {
+	if session == "" {
+		return ErrInvalid
+	}
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET session_id=? WHERE id=?`), session, endpointID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return errors.Join(ErrNotFound, err)
+	}
+	return nil
+}
+
 // MarkEndpointOffline is the transport telling the truth about reachability; freshness stays
-// in inventory_generation and last_seen_at.
-func (t *tenancyStore) MarkEndpointOffline(ctx context.Context, endpointID string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET state='offline' WHERE id=? AND state='active'`), endpointID)
+// in inventory_generation and last_seen_at. Only the connection that still holds the endpoint
+// (session) can mark it: one statement, so a successor's claim either came first and this
+// matches nothing, or comes after and its own inventory makes the endpoint active again.
+func (t *tenancyStore) MarkEndpointOffline(ctx context.Context, endpointID, session string) error {
+	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoints SET state='offline' WHERE id=? AND session_id=? AND session_id<>'' AND state='active'`), endpointID, session)
 	return err
 }
 

@@ -49,7 +49,7 @@ func TestStartStoreSettlesInFlightCommands(t *testing.T) {
 	}
 	cmd, err := ts.CreateCommand(ctx, a, enrolled.ID, protocol.ActionRestart, "web", "", protocol.Expectation{})
 	must(err)
-	must(ts.MarkCommandDispatched(ctx, cmd.ID))
+	must(ts.MarkCommandDispatched(ctx, cmd.ID, "a-connection"))
 
 	must(startStore(ctx, st))
 	got, err := ts.ReadCommand(ctx, a, enrolled.ID, cmd.ID)

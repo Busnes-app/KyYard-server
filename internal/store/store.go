@@ -242,7 +242,10 @@ type TenancyStore interface {
 	FailDeployment(ctx context.Context, id, detail string) error
 	SettleDeployment(ctx context.Context, endpointID string, res protocol.DeploymentResult) error
 	RefuseDeploymentResult(ctx context.Context, endpointID, id, detail string) error
-	AbandonDeployments(ctx context.Context, endpointID string) (int64, error)
+	// MarkDeploymentDispatched names the connection an applying deployment was handed to;
+	// AbandonDeployments settles that connection's applying rows unknown when it ends.
+	MarkDeploymentDispatched(ctx context.Context, id, session string) error
+	AbandonDeployments(ctx context.Context, session string) (int64, error)
 	RemoveApplication(ctx context.Context, access TenantAccess, applicationID string, body RemovalBody) (*Deployment, *protocol.RemovalRequest, error)
 	ListDeployments(ctx context.Context, access TenantAccess, applicationID string) ([]Deployment, error)
 	ReadApplicationMapping(ctx context.Context, access TenantAccess, applicationID string) (*ApplicationMapping, error)
@@ -399,7 +402,7 @@ type TenancyStore interface {
 	OpenLogTarget(ctx context.Context, access TenantAccess, endpointID, identifier string) (*LogTarget, error)
 	OpenPodLogTarget(ctx context.Context, access TenantAccess, endpointID string, pod protocol.PodTarget) error
 	StillAllowed(ctx context.Context, access TenantAccess, action permissions.Action, endpointID string) error
-	MarkCommandDispatched(ctx context.Context, id string) error
+	MarkCommandDispatched(ctx context.Context, id, session string) error
 	SettleCommand(ctx context.Context, endpointID, id, outcome, detail string) error
 	// Direct commands (container.recreate, container.run) are explicit deployment frames recorded
 	// as commands under container.configure and settled from the agent's deployment.result.
@@ -415,7 +418,7 @@ type TenancyStore interface {
 	CreateWorkloadRun(ctx context.Context, access TenantAccess, endpointID string, w WorkloadApply) (*Command, *protocol.WorkloadApply, error)
 	CheckWorkloadFrame(ctx context.Context, access TenantAccess, endpointID string, w WorkloadApply, create bool) error
 	FailDirectCommand(ctx context.Context, endpointID, id, detail string) error
-	AbandonCommands(ctx context.Context, endpointID string) (int64, error)
+	AbandonCommands(ctx context.Context, endpointID, session string) (int64, error)
 	// ReconcileAfterStart settles every in-flight command as unknown, fails every open policy run
 	// and settles validations the previous process left; startup only.
 	ReconcileAfterStart(ctx context.Context) (int64, error)
@@ -424,7 +427,10 @@ type TenancyStore interface {
 	RollUp(ctx context.Context, since time.Time) (int64, error)
 	ReadRollups(ctx context.Context, access TenantAccess, endpointID, containerID string, window time.Duration) ([]RollupRow, error)
 	Prune(ctx context.Context) (int64, error)
-	MarkEndpointOffline(ctx context.Context, endpointID string) error
+	// ClaimEndpointSession names the connection holding an endpoint; MarkEndpointOffline
+	// marks it offline only while that connection still holds it.
+	ClaimEndpointSession(ctx context.Context, endpointID, session string) error
+	MarkEndpointOffline(ctx context.Context, endpointID, session string) error
 	EndpointState(ctx context.Context, endpointID string) (string, error)
 
 	Initialize(ctx context.Context) error

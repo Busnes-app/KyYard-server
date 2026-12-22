@@ -62,7 +62,7 @@ func TestSettleDirectCommand(t *testing.T) {
 	if err := st.Tenancy().SettleDirectCommand(ctx, "ep_other", res); err != ErrNotFound {
 		t.Fatalf("another endpoint's result: %v", err)
 	}
-	if _, err := st.Tenancy().AbandonCommands(ctx, endpointID); err != nil {
+	if _, err := st.Tenancy().AbandonCommands(ctx, endpointID, testSession); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Tenancy().SettleDirectCommand(ctx, endpointID, res); err != nil {
@@ -142,10 +142,10 @@ func TestAbandonedDirectCommandIsAudited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Tenancy().MarkCommandDispatched(ctx, cmd.ID); err != nil {
+	if err := st.Tenancy().MarkCommandDispatched(ctx, cmd.ID, testSession); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := st.Tenancy().AbandonCommands(ctx, endpointID); err != nil || n != 1 {
+	if n, err := st.Tenancy().AbandonCommands(ctx, endpointID, testSession); err != nil || n != 1 {
 		t.Fatalf("abandon: %d %v", n, err)
 	}
 	rows, _, err := st.Audit().ListAuditRecords(ctx, 0, 100)
