@@ -170,6 +170,9 @@ bind and DNS overlays already in use:
   server TLS and mounts only the public CA file into KyYard at `/etc/kyyard-db-ca.crt`.
   Use `sslmode=verify-full&sslrootcert=/etc/kyyard-db-ca.crt` in the DSN. Its host must match
   the certificate SAN; use `postgres` for the overlay’s service DNS name.
+  Each connection attempt gives up after 5 seconds unless the DSN (or `PGCONNECT_TIMEOUT`) sets a
+  non-zero `connect_timeout` (seconds); with several hosts in the DSN the limit applies to each
+  host in turn.
   A recycled IP then fails certificate verification before credentials are sent.
   The PostgreSQL image's `postgres` user must own/read the key with mode 0600; alternatively
   use root ownership, mode 0640 and that user's group. Prepare the files before starting;

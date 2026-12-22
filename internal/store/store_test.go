@@ -150,6 +150,26 @@ func TestSessionStoreLifecycle(t *testing.T) {
 	if _, err := st.Sessions().GetSession(ctx, tokenHash); err != store.ErrNotFound {
 		t.Fatalf("expected ErrNotFound after delete, got %v", err)
 	}
+
+	// DeleteSessions ends every listed session and leaves the rest; an unknown hash is no error.
+	for _, h := range []string{"multi-a", "multi-b", "multi-keep"} {
+		s := *sess
+		s.TokenHash = h
+		if err := st.Sessions().CreateSession(ctx, &s, user.PasswordHash); err != nil {
+			t.Fatalf("create %s: %v", h, err)
+		}
+	}
+	if err := st.Sessions().DeleteSessions(ctx); err != nil {
+		t.Fatalf("DeleteSessions with no hashes: %v", err)
+	}
+	if err := st.Sessions().DeleteSessions(ctx, "multi-a", "multi-b", "never-issued"); err != nil {
+		t.Fatalf("DeleteSessions: %v", err)
+	}
+	for h, want := range map[string]error{"multi-a": store.ErrNotFound, "multi-b": store.ErrNotFound, "multi-keep": nil} {
+		if _, err := st.Sessions().GetSession(ctx, h); err != want {
+			t.Errorf("%s after DeleteSessions: %v, want %v", h, err, want)
+		}
+	}
 }
 
 func TestDevicePairingLifecycle(t *testing.T) {

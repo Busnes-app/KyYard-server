@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -230,13 +231,18 @@ func (s *SQLStore) InstallerUserAllowed(ctx context.Context, u *User) (bool, err
 	if err != nil {
 		return false, err
 	}
+	// An unreadable record or configuration is an error, never a quiet "no": the caller fails
+	// closed and the log names only the user ID.
 	var owned installerIdentity
 	if err = applysetup.DecodeRaw([]byte(raw), &owned); err != nil {
-		return false, err
+		return false, fmt.Errorf("installer identity record of user %s: %w", u.ID, err)
 	}
 	b, managed, err := s.InstallerConfiguration(ctx)
-	if err != nil || !managed {
-		return false, err
+	if err != nil {
+		return false, fmt.Errorf("installer configuration: %w", err)
+	}
+	if !managed {
+		return false, nil // the installer no longer manages this server: its identities are not assigned
 	}
 	if owned.SetupID != b.SetupID || owned.Issuer != b.SSO.IssuerURL || owned.Subject != u.SSOSubject || u.ID != InstallerUserID(owned.Issuer, owned.Subject) || u.Role != owned.Role || u.SSOProvider != InstallerProvider || u.PasswordHash != "" {
 		return false, nil
