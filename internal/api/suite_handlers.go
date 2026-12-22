@@ -263,6 +263,10 @@ func (s *Server) handleSuiteOperation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.store.Suite().UpdateSuiteOperation(r.Context(), op); err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			s.writeUnavailable(w, err)
+			return
+		}
 		// Another read settled it first; return what it recorded.
 		if op, err = s.store.Suite().ReadSuiteOperation(r.Context(), id); err != nil {
 			s.writeError(w, http.StatusInternalServerError, "Failed to read the suite operation")

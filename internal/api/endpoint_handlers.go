@@ -205,7 +205,8 @@ func (s *Server) discoverAgentImage(ctx context.Context) string {
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
 
 // handleAgentEnroll is the only agent-facing route in this slice. It has no session: the
-// token selects the tenant, the proof binds the key, and every refusal is the same 401.
+// token selects the tenant, the proof binds the key, and every refusal is the same 401. A store
+// fault is a 503: the token was not judged and stays usable.
 func (s *Server) handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !s.allowAttempt("enroll:"+s.limitIP(r), 10, time.Minute) {
@@ -235,8 +236,11 @@ func (s *Server) handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrAlreadyExists):
 		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "Endpoint name already used in this organization", "code": "name_taken"})
 		return
-	case err != nil:
+	case errors.Is(err, store.ErrForbidden):
 		s.writeError(w, http.StatusUnauthorized, "Enrollment refused")
+		return
+	case err != nil:
+		s.writeUnavailable(w, err)
 		return
 	}
 	instFP := s.instanceFingerprint()

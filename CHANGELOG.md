@@ -58,8 +58,10 @@
 - **A database fault during a revoke, claim or enrollment no longer reads as a refusal.** When the
   database accepted a write but could not say whether it changed a row, KyYard answered "not
   found" or recorded a denied attempt, and a directory event was answered as already applied.
-  These calls now fail as a server fault and leave no change, so a retry works. The expiry of an
-  unused agent token can no longer be saved without its audit row.
+  These calls now fail as a server fault and leave no change, so a retry works. Pairing a service
+  and enrolling an agent answer 503 for any database fault instead of 403 and 401, and a suite
+  operation whose result could not be saved answers 503 instead of its old state. The expiry of
+  an unused agent token can no longer be saved without its audit row.
 
 - **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
   10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest
