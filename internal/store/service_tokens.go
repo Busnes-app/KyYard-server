@@ -170,7 +170,8 @@ func (t *tenancyStore) LookupServiceToken(ctx context.Context, token string) (*S
 }
 
 // AuthenticateServiceToken is LookupServiceToken for a request: it also stamps last_used_at
-// and last_ip, at most once per lastUsedEvery. The API answers 401 to any error.
+// and last_ip, at most once per lastUsedEvery. The API answers 401 to ErrForbidden (unknown or
+// revoked) and 503 to any other error.
 func (t *tenancyStore) AuthenticateServiceToken(ctx context.Context, token, ip string) (*ServiceToken, error) {
 	tok, err := t.LookupServiceToken(ctx, token)
 	if err != nil {

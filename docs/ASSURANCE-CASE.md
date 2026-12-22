@@ -85,7 +85,12 @@ socket, and a malicious platform administrator.
   `pending` until a human approves its fingerprint. Private registry addresses are refused until
   allowed. A rotated agent key is inert until acknowledged.
 - **Complete mediation.** Authorization runs in the same store transaction as the read or write it
-  guards; a policy run re-checks its author's authority before and during the run.
+  guards; a policy run re-checks its author's authority before and during the run. A session or
+  service-token lookup the store cannot answer fails closed with 503 and never runs the handler;
+  only a missing, expired, unknown or revoked credential reads as signed out (`auth.SignedOut`,
+  `TestFailedSessionLookupIsUnavailableNotSignedOut`). Sign-out ends every session the request
+  presents in one statement before clearing cookies; if that delete fails it ends none, answers
+  503 and keeps the cookies, so it is never reported as done.
 - **Economy of mechanism.** One registry client, one CSRF/Origin gate, shared primitives
   (`ky-primitives`) for password hashing, key files and backup sealing.
 - **Separation of privilege.** Platform administration and tenant access are distinct; the last

@@ -758,6 +758,19 @@ func (s *sessionStore) DeleteSession(ctx context.Context, tokenHash string) erro
 	return err
 }
 
+func (s *sessionStore) DeleteSessions(ctx context.Context, tokenHashes ...string) error {
+	if len(tokenHashes) == 0 {
+		return nil
+	}
+	args := make([]any, len(tokenHashes))
+	for i, h := range tokenHashes {
+		args[i] = h
+	}
+	q := s.store.rebind("DELETE FROM sessions WHERE token_hash IN (?" + strings.Repeat(", ?", len(tokenHashes)-1) + ")")
+	_, err := s.store.db.ExecContext(ctx, q, args...)
+	return err
+}
+
 func (s *sessionStore) DeleteUserSessions(ctx context.Context, userID string) error {
 	q := s.store.rebind("DELETE FROM sessions WHERE user_id = ?")
 	_, err := s.store.db.ExecContext(ctx, q, userID)
