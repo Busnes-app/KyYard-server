@@ -92,3 +92,36 @@ for (const [name, meAfter, signedOut, logouts] of [
     expect(calls.filter((u) => u === '/api/auth/me')).toHaveLength(2);
   });
 }
+
+// A 401 from sign-out may come from something in front of the app: it signs out only when
+// /me then says authenticated:false.
+for (const [name, logouts, mes, signedOut] of [
+  ['401, then /me says signed out', [401], [false], true],
+  ['401 while /me still says signed in', [401], [true], false],
+  ['403, retry, 401, then /me says signed out', [403, 401], [true, false], true],
+  ['403, retry, 401 while /me still says signed in', [403, 401], [true, true], false],
+] as const) {
+  it(`answers a sign-out that gets ${name}`, async () => {
+    let logoutCalls = 0;
+    let meCalls = 0;
+    const fetchMock = stub(() => {
+      meCalls += 1;
+      if (meCalls === 1) return json({ authenticated: true, user: ada });
+      const authenticated = mes[Math.min(meCalls - 2, mes.length - 1)];
+      return json(authenticated ? { authenticated, user: ada } : { authenticated });
+    }, {
+      '/api/auth/logout': () => json({ error: 'refused' }, logouts[Math.min(logoutCalls++, logouts.length - 1)]),
+    });
+    render(<App />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Sign out' }))[0]);
+    if (signedOut) {
+      expect(await screen.findByLabelText('Username')).toBeTruthy();
+    } else {
+      expect((await screen.findByRole('alert')).textContent).toContain("You're not signed out yet");
+      expect(screen.queryByLabelText('Username')).toBeNull();
+    }
+    const calls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(calls.filter((u) => u === '/api/auth/logout')).toHaveLength(logouts.length);
+    expect(calls.filter((u) => u === '/api/auth/me')).toHaveLength(1 + mes.length);
+  });
+}

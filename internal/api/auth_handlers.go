@@ -289,6 +289,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store") // the answer is per session and may set a cookie
 	// AuthenticateRequest lets a must-change-password session through on this route (and on
 	// change-password and logout), so ErrPasswordChangeRequired never arrives here
 	// (TestPasswordChangeRequiredSessionReachesMeSignOutAndChange).

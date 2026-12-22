@@ -27,6 +27,15 @@
   longer stuck signed in: `GET /api/auth/me` issues the cookie again and the web app retries the
   sign-out once. A failed delete of an inactive account's session is now logged.
 
+- **Refusals stay refusals; outages stay outages.** An installer-managed account removed from
+  this installation is signed out again (401, `authenticated:false`) instead of seeing
+  "temporarily unavailable"; a store failure in that check is 503. An agent token the store
+  cannot check gets 503 with `Retry-After` on `/mcp`, without counting or auditing it as a failed
+  sign-in. A live log stream whose access check hits a store failure still stops, but says
+  KyYard is temporarily unavailable rather than that access was withdrawn. A sign-out answered
+  401 shows the sign-in page only when `/api/auth/me` then says `authenticated:false`, and
+  `/api/auth/me` is sent with `Cache-Control: no-store`.
+
 - **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
   10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest
   dropped to make room. Starts now allow `KY_RATE_LIMIT_SSO_START_PER_MINUTE` per IPv4 address

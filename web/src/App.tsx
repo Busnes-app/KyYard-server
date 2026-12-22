@@ -87,13 +87,16 @@ export const App: React.FC = () => {
   // /api/auth/me issues it again, so ask once and retry; if /me says signed out, it is done.
   const handleLogout = async () => {
     const logout = () => secureFetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    const me = () => fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
     let response = await logout();
     let signedOut = response?.ok === true;
     if (response?.status === 403) {
-      const me = await fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (me?.authenticated === true) response = await logout();
-      signedOut = me?.authenticated === false || response?.ok === true;
+      const state = await me();
+      if (state?.authenticated === true) response = await logout();
+      signedOut = state?.authenticated === false || response?.ok === true;
     }
+    // A 401 may come from something in front of the app: signed out only if /me says so.
+    if (response?.status === 401) signedOut = (await me())?.authenticated === false;
     if (!signedOut) {
       setNotice("You're not signed out yet. Try again.");
       return;

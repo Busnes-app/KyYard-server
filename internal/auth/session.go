@@ -22,10 +22,12 @@ const (
 
 var ErrPasswordChangeRequired = errors.New("password change required")
 
-// SignedOut reports whether an AuthenticateRequest error means no valid session. Any other
-// error is the store failing to answer, which must never be read as signed out.
+// SignedOut reports whether an AuthenticateRequest error means no valid session: a missing or
+// expired session, or (store.ErrForbidden) an installer-managed identity no longer assigned to
+// this installation. Any other error is the store failing to answer, which must never be read
+// as signed out.
 func SignedOut(err error) bool {
-	return errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrSessionExpired)
+	return errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrSessionExpired) || errors.Is(err, store.ErrForbidden)
 }
 
 type SessionManager struct {
@@ -161,7 +163,13 @@ func (sm *SessionManager) AuthenticateRequest(r *http.Request) (*store.User, *st
 		}
 		return nil, nil, store.ErrNotFound
 	}
-	if allowed, err := sm.store.InstallerUserAllowed(r.Context(), user); err != nil || !allowed {
+	// An identity no longer assigned to this installation is a definite sign-out; a check the
+	// store cannot answer (or an installer record it cannot read) fails closed without being one.
+	allowed, err := sm.store.InstallerUserAllowed(r.Context(), user)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !allowed {
 		return nil, nil, store.ErrForbidden
 	}
 
