@@ -729,7 +729,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.config.SSO.Enabled && r.URL.Path == "/api/sso/kysignon/sync" {
 		_, managed, err := s.store.InstallerConfiguration(r.Context())
 		if err != nil {
-			s.writeError(w, 503, "Directory unavailable")
+			s.directoryUnavailable(w, "setup unreadable")
 			return
 		}
 		if !managed {

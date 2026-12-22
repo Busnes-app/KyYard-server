@@ -16,6 +16,15 @@ import (
 	"github.com/Busnes-app/kyyard-server/internal/store"
 )
 
+// directoryUnavailable answers a directory delivery this server cannot take now, for a reason of
+// its own: 503, so KyIdentity sends the same one again. why is logged: fixed text, since the cause
+// may name the person.
+func (s *Server) directoryUnavailable(w http.ResponseWriter, why string) {
+	log.Printf("installer directory delivery not applied: %s", why)
+	w.Header().Set("Retry-After", "5")
+	s.writeError(w, http.StatusServiceUnavailable, "Directory temporarily unavailable")
+}
+
 func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		s.writeError(w, 405, "Method not allowed")
@@ -23,11 +32,11 @@ func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request
 	}
 	b, managed, err := s.store.InstallerConfiguration(r.Context())
 	if err != nil {
-		s.writeError(w, 503, "Directory unavailable")
+		s.directoryUnavailable(w, "setup unreadable")
 		return
 	}
 	if !managed {
-		s.writeError(w, 404, "Managed directory unavailable")
+		s.directoryUnavailable(w, "setup missing")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, (64<<10)+1))
@@ -36,8 +45,8 @@ func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request
 		return
 	}
 	secret, err := applysetup.Secret(b.SSO.DirectorySecretFile)
-	if err != nil {
-		s.writeError(w, 503, "Directory credential unavailable")
+	if err != nil || len(secret) < syncauth.MinKeyBytes {
+		s.directoryUnavailable(w, "credential unavailable")
 		return
 	}
 	event, err := syncauth.Verify([]byte(secret), syncauth.FromRequest(r), raw, syncauth.Options{})
@@ -73,13 +82,14 @@ func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request
 	active := resource.Active != nil && *resource.Active
 	sum := sha256.Sum256(append([]byte(event.Type+"\x00"), raw...))
 	if err = s.store.ApplyInstallerDirectory(r.Context(), b.SSO.IssuerURL, resource.ID, event.Type, revision, hex.EncodeToString(sum[:]), active, admin); err != nil {
-		if !errors.Is(err, store.ErrDirectoryRefused) { // temporary: the same delivery may apply later
-			log.Printf("[SSO] installer directory event not applied: %v", err)
-			w.Header().Set("Retry-After", "5")
-			s.writeError(w, http.StatusServiceUnavailable, "Directory temporarily unavailable")
-			return
+		switch {
+		case errors.Is(err, store.ErrDirectoryRefused):
+			s.writeError(w, 422, "Directory revision or assigned identity refused")
+		case errors.Is(err, store.ErrDirectoryState):
+			s.directoryUnavailable(w, "retained state unreadable")
+		default:
+			s.directoryUnavailable(w, "store failed")
 		}
-		s.writeError(w, 422, "Directory revision or assigned identity refused")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

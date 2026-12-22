@@ -34,6 +34,9 @@ Revocation retains accounts and tenant grants while atomically disabling access,
 purging sessions/MFA/pairings, advancing the durable revision fence and auditing.
 A delivery that can never apply (an older or conflicting revision, an unassigned person) answers
 422. A temporary failure answers 503 with `Retry-After`; the same delivery may be sent again.
+So does a missing or unreadable setup, directory record or credential on this server, and the event
+applies once that is repaired. The log then names the cause: `setup missing`, `setup unreadable`,
+`credential unavailable`, `retained state unreadable` or `store failed`.
 
 `GET /api/installer/network` is the public forwarded-header self-check. It uses
 the same client-address and trusted-peer rules as native authentication. Pin

@@ -8,6 +8,10 @@
   503 with `Retry-After`, so the same delivery can be sent again. A delivery that can never apply
   (an older or conflicting revision, a person who was not assigned) is still 422, a wrong
   signature 401.
+  The same goes for a cause on the server's own side: a missing or unreadable setup, directory
+  record or credential. The delivery applies once that is repaired, and the log names a fixed
+  category instead of the raw error. Without a managed setup the route answered 404; that is 503
+  too.
 
 - **PostgreSQL: a stalled connection attempt no longer stalls the server for minutes.** Each
   attempt now gives up after 5 seconds unless `KY_DB_DSN` sets a non-zero `connect_timeout`.

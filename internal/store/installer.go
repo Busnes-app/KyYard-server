@@ -272,6 +272,13 @@ var ErrDirectoryRefused = errors.New("directory event refused")
 
 func refuseDirectory(why string) error { return fmt.Errorf("%w: %s", ErrDirectoryRefused, why) }
 
+// ErrDirectoryState is this server's own record for the event, its configuration, an identity's
+// binding or the last event applied, missing or unreadable. The event is not at fault: once the
+// record is repaired it applies as sent.
+var ErrDirectoryState = errors.New("retained directory state unreadable")
+
+func directoryState(why string) error { return fmt.Errorf("%w: %s", ErrDirectoryState, why) }
+
 // Directory messages change availability, never account binding or role. Audit,
 // replay fence and grant revocation commit together in the native database.
 func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject, event, revision, digest string, assigned, admin bool) error {
@@ -291,6 +298,9 @@ func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject,
 	}
 	defer tx.Rollback()
 	owned, id, err := s.installerIdentityTx(ctx, tx, issuer, subject)
+	if errors.Is(err, ErrDirectoryState) {
+		return err
+	}
 	if errors.Is(err, ErrForbidden) || errors.Is(err, sql.ErrNoRows) {
 		return refuseDirectory("directory identity is not assigned")
 	}
@@ -302,8 +312,8 @@ func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject,
 	err = tx.QueryRowContext(ctx, s.rebind("SELECT value FROM server_settings WHERE key=?"), key).Scan(&raw)
 	if err == nil {
 		var last installerDirectoryFence
-		if applysetup.DecodeRaw([]byte(raw), &last) != nil || last.Revision == 0 {
-			return refuseDirectory("corrupt directory fence")
+		if applysetup.DecodeRaw([]byte(raw), &last) != nil || last.Revision == 0 || last.Digest == "" {
+			return directoryState("last event")
 		}
 		if n < last.Revision || n == last.Revision && digest != last.Digest {
 			return refuseDirectory("stale or conflicting directory revision")
@@ -337,28 +347,27 @@ func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject,
 func (s *SQLStore) installerIdentityTx(ctx context.Context, tx *sql.Tx, issuer, subject string) (installerIdentity, string, error) {
 	id := InstallerUserID(issuer, subject)
 	var raw string
-	if err := tx.QueryRowContext(ctx, s.rebind("SELECT value FROM server_settings WHERE key=?"), InstallerConfigKey).Scan(&raw); err != nil {
+	if err := tx.QueryRowContext(ctx, s.rebind("SELECT value FROM server_settings WHERE key=?"), InstallerConfigKey).Scan(&raw); errors.Is(err, sql.ErrNoRows) {
+		return installerIdentity{}, id, directoryState("configuration")
+	} else if err != nil {
 		return installerIdentity{}, id, err
 	}
 	var b applysetup.Common
-	if err := applysetup.DecodeRaw([]byte(raw), &b); err != nil {
-		return installerIdentity{}, id, err
-	}
-	if err := ValidateInstallerBundle(b); err != nil {
-		return installerIdentity{}, id, err
+	if applysetup.DecodeRaw([]byte(raw), &b) != nil || ValidateInstallerBundle(b) != nil {
+		return installerIdentity{}, id, directoryState("configuration")
 	}
 	if b.SSO.IssuerURL != issuer {
-		return installerIdentity{}, id, ErrForbidden
+		return installerIdentity{}, id, fmt.Errorf("%w: %w", directoryState("configuration"), ErrForbidden)
 	}
 	if err := tx.QueryRowContext(ctx, s.rebind("SELECT value FROM server_settings WHERE key=?"), "installer.user."+id).Scan(&raw); err != nil {
 		return installerIdentity{}, id, err
 	}
 	var owned installerIdentity
-	if err := applysetup.DecodeRaw([]byte(raw), &owned); err != nil {
-		return owned, id, err
+	if applysetup.DecodeRaw([]byte(raw), &owned) != nil {
+		return owned, id, directoryState("identity binding")
 	}
 	if owned.SetupID != b.SetupID || owned.Issuer != issuer || owned.Subject != subject {
-		return owned, id, ErrForbidden
+		return owned, id, fmt.Errorf("%w: %w", directoryState("identity binding"), ErrForbidden)
 	}
 	for i, list := range [][]applysetup.Identity{b.Admins, b.Everyday} {
 		role := "user"
