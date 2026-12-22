@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -618,34 +619,56 @@ func (s *Server) requireAdmin(h http.HandlerFunc) http.HandlerFunc {
 // requirePlatform rejects requests without a valid session, or whose platform role lacks action.
 func (s *Server) requirePlatform(action permissions.Action, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, _, err := s.sessions.AuthenticateRequest(r)
-		if err != nil {
-			if errors.Is(err, auth.ErrPasswordChangeRequired) {
-				s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-			} else {
-				s.writeError(w, http.StatusUnauthorized, "Authentication required")
-			}
+		user := s.authenticate(w, r)
+		if user == nil {
 			return
 		}
 		if !permissions.PlatformAllows(user.Role, action) {
 			s.writeError(w, http.StatusForbidden, "Administrator role required")
 			return
 		}
-		h(w, r)
+		h(w, withSessionUser(r, user))
 	}
 }
 
 func (s *Server) requireAuthenticated(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, err := s.sessions.AuthenticateRequest(r); err != nil {
-			if errors.Is(err, auth.ErrPasswordChangeRequired) {
-				s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-			} else {
-				s.writeError(w, http.StatusUnauthorized, "Authentication required")
-			}
+		user := s.authenticate(w, r)
+		if user == nil {
 			return
 		}
-		h(w, r)
+		h(w, withSessionUser(r, user))
+	}
+}
+
+type sessionUserKey struct{}
+
+func withSessionUser(r *http.Request, user *store.User) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), sessionUserKey{}, user))
+}
+
+// authenticate returns the request's session user, or answers through writeAuthError and
+// returns nil.
+func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) *store.User {
+	user, _, err := s.sessions.AuthenticateRequest(r)
+	if err != nil {
+		s.writeAuthError(w, err)
+		return nil
+	}
+	return user
+}
+
+// writeAuthError answers a failed AuthenticateRequest: 403 for a session that must change its
+// password first, 401 for no valid session, and 503 when the store cannot answer, which is
+// never read as signed out.
+func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, auth.ErrPasswordChangeRequired):
+		s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
+	case auth.SignedOut(err):
+		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+	default:
+		s.writeUnavailable(w, err)
 	}
 }
 
@@ -753,4 +776,11 @@ func (s *Server) writeJSON(w http.ResponseWriter, status int, data any) {
 
 func (s *Server) writeError(w http.ResponseWriter, status int, message string) {
 	s.writeJSON(w, status, map[string]string{"error": message})
+}
+
+// writeUnavailable answers a request the store could not serve; the client keeps its session.
+func (s *Server) writeUnavailable(w http.ResponseWriter, err error) {
+	log.Printf("[API] store unavailable: %v", err)
+	w.Header().Set("Retry-After", "5")
+	s.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "KyYard is temporarily unavailable; try again", "code": "unavailable"})
 }

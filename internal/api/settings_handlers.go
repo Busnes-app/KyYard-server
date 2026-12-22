@@ -2,10 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/Busnes-app/kyyard-server/internal/appversion"
+	"github.com/Busnes-app/kyyard-server/internal/auth"
 )
 
 type ThemeUpdateRequest struct {
@@ -42,6 +44,10 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	out["sso_enabled"] = len(publicProviders) > 0
 
 	user, _, err := s.sessions.AuthenticateRequest(r)
+	if err != nil && !auth.SignedOut(err) && !errors.Is(err, auth.ErrPasswordChangeRequired) {
+		s.writeUnavailable(w, err)
+		return
+	}
 	if err != nil {
 		s.writeJSON(w, http.StatusOK, out)
 		return

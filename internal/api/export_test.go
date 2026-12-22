@@ -135,7 +135,16 @@ var ErrInspectionInvalidForTest = errInspectionInvalid
 
 // StillAllowedForTest runs a log stream's periodic re-check. Test-only.
 func StillAllowedForTest(s *Server, r *http.Request, a store.TenantAccess, endpointID string) bool {
-	return s.stillAllowed(r, a, endpointID)
+	return s.recheckLogAccess(r, a, endpointID) == nil
+}
+
+// LogRecheckNoticeForTest is what a log stream says when its periodic re-check ends it,
+// empty while the reader is still allowed. Test-only.
+func LogRecheckNoticeForTest(s *Server, r *http.Request, a store.TenantAccess, endpointID string) string {
+	if err := s.recheckLogAccess(r, a, endpointID); err != nil {
+		return logRecheckNotice(err)
+	}
+	return ""
 }
 
 var TrackedReferenceForTest = trackedReference

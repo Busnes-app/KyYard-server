@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -228,5 +229,72 @@ func TestInstallerRefusesAdoptionAndRollsBack(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// InstallerUserAllowed answers "no" only for a definite refusal: an identity removed from the
+// installation's list, or a server the installer no longer manages. An ownership record or
+// configuration it cannot read is an error that names only the user ID, so callers fail closed
+// instead of signing the person out.
+func TestInstallerUserAllowedAnswers(t *testing.T) {
+	t.Parallel()
+	s := installerTestStore(t)
+	ctx := context.Background()
+	b := yardInstallerBundle()
+	if _, err := s.ApplyInstaller(ctx, b, false); err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.Users().GetUserBySSO(ctx, InstallerProvider, "daily")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(key, value string) {
+		t.Helper()
+		if _, err := s.db.ExecContext(ctx, s.rebind("UPDATE server_settings SET value=? WHERE key=?"), value, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(key string) string {
+		t.Helper()
+		var v string
+		if err := s.db.QueryRowContext(ctx, s.rebind("SELECT value FROM server_settings WHERE key=?"), key).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	recordKey := "installer.user." + u.ID
+	record := read(recordKey)
+	if allowed, err := s.InstallerUserAllowed(ctx, u); err != nil || !allowed {
+		t.Fatalf("assigned: %v %v", allowed, err)
+	}
+
+	write(recordKey, `{"subject":"secret-subject"`)
+	if allowed, err := s.InstallerUserAllowed(ctx, u); err == nil || allowed || !strings.Contains(err.Error(), u.ID) || strings.Contains(err.Error(), "secret-subject") {
+		t.Errorf("unreadable record: %v %v", allowed, err)
+	}
+	write(recordKey, record)
+
+	write(InstallerConfigKey, `{"schema":`)
+	if allowed, err := s.InstallerUserAllowed(ctx, u); err == nil || allowed {
+		t.Errorf("unreadable configuration: %v %v", allowed, err)
+	}
+	if _, err := s.db.ExecContext(ctx, s.rebind("DELETE FROM server_settings WHERE key=?"), InstallerConfigKey); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := s.InstallerUserAllowed(ctx, u); err != nil || allowed {
+		t.Errorf("no longer managed: %v %v", allowed, err)
+	}
+
+	removed := b
+	removed.Everyday = nil
+	raw, err := json.Marshal(removed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, s.rebind("INSERT INTO server_settings (key, value, updated_at) VALUES (?, ?, ?)"), InstallerConfigKey, string(raw), time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := s.InstallerUserAllowed(ctx, u); err != nil || allowed {
+		t.Errorf("removed from the list: %v %v", allowed, err)
 	}
 }

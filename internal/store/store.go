@@ -177,6 +177,8 @@ type SessionStore interface {
 	CreateSession(ctx context.Context, s *Session, expectedPasswordHash string) error
 	GetSession(ctx context.Context, tokenHash string) (*Session, error)
 	DeleteSession(ctx context.Context, tokenHash string) error
+	// DeleteSessions ends every listed session in one statement: all of them or none.
+	DeleteSessions(ctx context.Context, tokenHashes ...string) error
 	DeleteUserSessions(ctx context.Context, userID string) error
 	CleanExpiredSessions(ctx context.Context) error
 	// EndSSOSession ends every session of a provider login and fences its sid until fenceUntil.
