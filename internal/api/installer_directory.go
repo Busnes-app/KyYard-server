@@ -4,13 +4,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 
 	"github.com/Busnes-app/ky-primitives/applysetup"
 	"github.com/Busnes-app/ky-primitives/syncauth"
 	"github.com/Busnes-app/kyyard-server/internal/auth"
+	"github.com/Busnes-app/kyyard-server/internal/store"
 )
 
 func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +73,12 @@ func (s *Server) handleInstallerDirectory(w http.ResponseWriter, r *http.Request
 	active := resource.Active != nil && *resource.Active
 	sum := sha256.Sum256(append([]byte(event.Type+"\x00"), raw...))
 	if err = s.store.ApplyInstallerDirectory(r.Context(), b.SSO.IssuerURL, resource.ID, event.Type, revision, hex.EncodeToString(sum[:]), active, admin); err != nil {
+		if !errors.Is(err, store.ErrDirectoryRefused) { // temporary: the same delivery may apply later
+			log.Printf("[SSO] installer directory event not applied: %v", err)
+			w.Header().Set("Retry-After", "5")
+			s.writeError(w, http.StatusServiceUnavailable, "Directory temporarily unavailable")
+			return
+		}
 		s.writeError(w, 422, "Directory revision or assigned identity refused")
 		return
 	}

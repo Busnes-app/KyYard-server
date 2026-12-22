@@ -32,6 +32,8 @@ directory updates use `POST /api/installer/directory`, the shared `syncauth` hea
 an explicit `active` value, `roles` values and `meta.version` such as `W/"3"`.
 Revocation retains accounts and tenant grants while atomically disabling access,
 purging sessions/MFA/pairings, advancing the durable revision fence and auditing.
+A delivery that can never apply (an older or conflicting revision, an unassigned person) answers
+422. A temporary failure answers 503 with `Retry-After`; the same delivery may be sent again.
 
 `GET /api/installer/network` is the public forwarded-header self-check. It uses
 the same client-address and trusted-peer rules as native authentication. Pin

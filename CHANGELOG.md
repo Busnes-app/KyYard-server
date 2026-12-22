@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Installer-managed directory: temporary failures now answer 503.** When the server could not
+  apply a signed directory delivery (`POST /api/installer/directory` and the managed sync alias)
+  because its database failed, it answered 422 as if the delivery had been refused. It now answers
+  503 with `Retry-After`, so the same delivery can be sent again. A delivery that can never apply
+  (an older or conflicting revision, a person who was not assigned) is still 422, a wrong
+  signature 401.
+
 - **PostgreSQL: a stalled connection attempt no longer stalls the server for minutes.** Each
   attempt now gives up after 5 seconds unless `KY_DB_DSN` sets a non-zero `connect_timeout`.
   Before, one attempt that a database or router accepted and never answered held every request
