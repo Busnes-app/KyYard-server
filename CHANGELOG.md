@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Installer-managed directory: a removal applies whatever was changed on the account here.** When a
+  managed account had been given a local password, a removal or deactivation from KyIdentity was
+  refused with 422 and not sent again, so the account stayed active. It now applies at once: the
+  account becomes inactive and its sessions end. Giving access back needs the role that setup
+  assigned and no local password. That, and an account that is gone or belongs to another sign-in
+  now, answers 503, so KyIdentity sends the event again and it applies once the account is repaired.
+  No configuration or schema change.
+
 - **Installer-managed directory: temporary failures now answer 503.** When the server could not
   apply a signed directory delivery (`POST /api/installer/directory` and the managed sync alias)
   because its database failed, it answered 422 as if the delivery had been refused. It now answers

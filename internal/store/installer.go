@@ -273,8 +273,8 @@ var ErrDirectoryRefused = errors.New("directory event refused")
 func refuseDirectory(why string) error { return fmt.Errorf("%w: %s", ErrDirectoryRefused, why) }
 
 // ErrDirectoryState is this server's own record for the event, its configuration, an identity's
-// binding or the last event applied, missing or unreadable. The event is not at fault: once the
-// record is repaired it applies as sent.
+// binding or account or the last event applied, missing, unreadable or changed here. The event is
+// not at fault: once the record is repaired it applies as sent.
 var ErrDirectoryState = errors.New("retained directory state unreadable")
 
 func directoryState(why string) error { return fmt.Errorf("%w: %s", ErrDirectoryState, why) }
@@ -335,8 +335,8 @@ func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject,
 	}
 	active := assigned && admin == (owned.Role == "admin") && event != "user.deleted" && event != "user.deactivated"
 	now := time.Now().UTC()
-	if err := s.installerAvailability(ctx, tx, id, active, now); errors.Is(err, ErrForbidden) {
-		return refuseDirectory("directory identity drifted")
+	if err := s.installerAvailability(ctx, tx, id, owned.Role, active, now); errors.Is(err, ErrForbidden) {
+		return directoryState("assigned account")
 	} else if err != nil {
 		return err
 	}
@@ -392,12 +392,14 @@ func (s *SQLStore) installerIdentityTx(ctx context.Context, tx *sql.Tx, issuer, 
 	return owned, id, ErrForbidden
 }
 
-func (s *SQLStore) installerAvailability(ctx context.Context, tx *sql.Tx, id string, active bool, now time.Time) error {
+// installerAvailability takes access away from id whatever was changed on the account here, and gives
+// it only to one still in role and without a local password. ErrForbidden: no such account.
+func (s *SQLStore) installerAvailability(ctx context.Context, tx *sql.Tx, id, role string, active bool, now time.Time) error {
 	status := "inactive"
 	if active {
 		status = "active"
 	}
-	result, err := tx.ExecContext(ctx, s.rebind("UPDATE users SET status=?,updated_at=? WHERE id=? AND sso_provider=? AND password_hash=''"), status, now, id, InstallerProvider)
+	result, err := tx.ExecContext(ctx, s.rebind("UPDATE users SET status=?,updated_at=? WHERE id=? AND sso_provider=? AND (? <> 'active' OR role=? AND password_hash='')"), status, now, id, InstallerProvider, status, role)
 	if err != nil {
 		return err
 	}
@@ -437,7 +439,7 @@ func (s *SQLStore) RevokeInstallerIdentity(ctx context.Context, issuer, subject 
 		return err
 	}
 	defer tx.Rollback()
-	_, id, err := s.installerIdentityTx(ctx, tx, issuer, subject)
+	owned, id, err := s.installerIdentityTx(ctx, tx, issuer, subject)
 	if err != nil {
 		return err
 	}
@@ -449,7 +451,7 @@ func (s *SQLStore) RevokeInstallerIdentity(ctx context.Context, issuer, subject 
 		return nil
 	}
 	now := time.Now().UTC()
-	if err = s.installerAvailability(ctx, tx, id, false, now); err != nil {
+	if err = s.installerAvailability(ctx, tx, id, owned.Role, false, now); err != nil {
 		return err
 	}
 	if err = s.installerAudit(ctx, tx, "installer.app_role_lost", id, "", now); err != nil {
