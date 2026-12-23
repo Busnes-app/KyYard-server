@@ -156,10 +156,12 @@ func TestInstallerDirectoryAnswersTemporaryFailuresWith503(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer raw.Close()
-			exec := func(q string) {
+			exec := func(statements ...string) {
 				t.Helper()
-				if _, err := raw.Exec(q); err != nil {
-					t.Fatalf("%s: %v", q, err)
+				for _, q := range statements {
+					if _, err := raw.Exec(q); err != nil {
+						t.Fatalf("%s: %v", q, err)
+					}
 				}
 			}
 			quote := func(v string) string { return "'" + strings.ReplaceAll(v, "'", "''") + "'" }
@@ -264,6 +266,55 @@ func TestInstallerDirectoryAnswersTemporaryFailuresWith503(t *testing.T) {
 			}
 			again("a credential too short", write("short"), write(credential))
 			again("an empty credential", write(""), write(credential))
+			// The account as another sign-in's here is not this person's to switch off: the removal waits.
+			held := func() (status string, sessions int) {
+				t.Helper()
+				if err := raw.QueryRow(`SELECT status,(SELECT COUNT(*) FROM sessions WHERE user_id=users.id) FROM users WHERE username='daily-user'`).Scan(&status, &sessions); err != nil {
+					t.Fatal(err)
+				}
+				return status, sessions
+			}
+			exec(`UPDATE users SET status='active' WHERE sso_subject='daily'`)
+			u, err := st.Users().GetUserBySSO(ctx, "kyidentity", "daily")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := st.Sessions().CreateSession(ctx, &store.Session{TokenHash: "theirs", UserID: u.ID, CreatedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour)}, u.PasswordHash); err != nil {
+				t.Fatal(err)
+			}
+			again("an account of another sign-in", func() {
+				exec(`UPDATE users SET sso_subject='another' WHERE sso_subject='daily'`, `UPDATE user_sso_identities SET subject='another' WHERE subject='daily'`)
+			}, func() {
+				if status, sessions := held(); status != "active" || sessions != 1 {
+					t.Errorf("another sign-in's account after the removal: %s with %d sessions, want it untouched", status, sessions)
+				}
+				exec(`UPDATE users SET sso_subject='daily' WHERE sso_subject='another'`, `UPDATE user_sso_identities SET subject='daily' WHERE subject='another'`)
+			})
+			if status, sessions := held(); status != "inactive" || sessions != 0 {
+				t.Errorf("the account after it was repaired and the removal was sent again: %s with %d sessions", status, sessions)
+			}
+			// A removal takes nothing from an account that is gone: it is recorded as applied, not sent again
+			// for ever. Giving access to it is not, nor is a removal while the person has another account.
+			expect := func(what string, revision, code int) {
+				t.Helper()
+				if w := deliver(credential, "daily", strconv.Itoa(revision)); w.Code != code {
+					t.Errorf("%s: %d %s, want %d", what, w.Code, w.Body, code)
+				}
+			}
+			exec(`DELETE FROM users WHERE id='`+u.ID+`'`, `DELETE FROM user_sso_identities WHERE user_id='`+u.ID+`'`)
+			active = true
+			expect("access given to an account that is gone", revision+1, http.StatusServiceUnavailable)
+			active = false
+			exec(`INSERT INTO users (id,username,created_at,updated_at) SELECT 'moved','moved',created_at,updated_at FROM users WHERE username='owner-admin'`, `INSERT INTO user_sso_identities (provider,subject,user_id) VALUES ('kyidentity','daily','moved')`)
+			expect("a removal while the person has another account", revision+1, http.StatusServiceUnavailable)
+			exec(`DELETE FROM user_sso_identities WHERE user_id='moved'`, `DELETE FROM users WHERE id='moved'`)
+			expect("a removal of an account that is gone", revision+2, http.StatusNoContent)
+			expect("the same removal again", revision+2, http.StatusNoContent)
+			expect("an older removal", revision+1, http.StatusUnprocessableEntity)
+			var recorded int
+			if err := raw.QueryRow(`SELECT COUNT(*) FROM audit_records WHERE action='installer.directory_applied' AND details LIKE '` + strconv.Itoa(revision+2) + `%'`).Scan(&recorded); err != nil || recorded != 1 {
+				t.Errorf("the removal of the gone account is recorded %d times, want once: %v", recorded, err)
+			}
 		})
 	}
 }

@@ -35,9 +35,9 @@ purging sessions/MFA/pairings, advancing the durable revision fence and auditing
 A delivery that can never apply (an older or conflicting revision, an unassigned person) answers
 422. A temporary failure answers 503 with `Retry-After`; the same delivery may be sent again.
 So does a missing or unreadable setup, directory record or credential on this server, or an assigned
-account that is gone or was changed here, and the event applies once that is repaired. A removal
-applies whatever was changed on the account here; only giving access needs the assigned role and no
-local password. The log then names the cause: `setup missing`, `setup unreadable`,
+account whose sign-in was changed here, and the event applies once that is repaired. A removal
+applies whatever else was changed on the account here, or if it is gone; only giving access needs the
+account, its assigned role and no local password. The log then names the cause: `setup missing`, `setup unreadable`,
 `credential unavailable`, `retained state unreadable` or `store failed`.
 
 `GET /api/installer/network` is the public forwarded-header self-check. It uses
