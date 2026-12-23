@@ -15,7 +15,7 @@ old_rev=${KY_PG17_REV:-e0317dd8e270ff1041205f3f37fa121abd7f7b54}
 work=$(mktemp -d)
 proj=kypg1718-$$
 fresh=$proj-fresh
-P18=postgres:18.7-alpine3.24@sha256:ac1095d3d8f13389d89c7e136adc59e9052b550bb5be1cd5f32348e81502a35a
+P18=postgres:18.7-alpine3.24@sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df
 
 cleanup() {
   for p in "$proj" "$fresh"; do
