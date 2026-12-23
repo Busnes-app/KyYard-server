@@ -225,3 +225,51 @@ func TestReplacementRefusesUnflaggedAndFederatedAccounts(t *testing.T) {
 		})
 	}
 }
+
+// A session that must change its password still reaches the three routes it needs:
+// AuthenticateRequest lets it through on GET /api/auth/me, POST /api/auth/logout and
+// POST /api/auth/change-password, so none of them answers 403 or 503 for it.
+func TestPasswordChangeRequiredSessionReachesMeSignOutAndChange(t *testing.T) {
+	t.Parallel()
+	srv, st, cfg := setupTestServer(t)
+	ctx := context.Background()
+	user := &store.User{ID: "usr_must-change", Username: "must-change", PasswordHash: cachedPasswordHash(t, raceOldPassword), Role: "admin", Status: "active", SSOProvider: "local", MustChangePassword: true}
+	if err := st.Users().CreateUser(ctx, user); err != nil {
+		t.Fatal(err)
+	}
+	manager := auth.NewSessionManager(st, cfg.Security)
+	session := func() *http.Cookie {
+		w := httptest.NewRecorder()
+		if _, _, err := manager.IssueSession(ctx, w, httptest.NewRequest("POST", "/api/auth/login", nil), user); err != nil {
+			t.Fatal(err)
+		}
+		return setCookie(w, auth.SessionCookieName)
+	}
+	changing, leaving := session(), session()
+
+	w := send(t, srv, "GET", "/api/auth/me", "", "", changing)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"authenticated":true`) || !strings.Contains(w.Body.String(), `"must_change_password":true`) {
+		t.Fatalf("/me: %d %s", w.Code, w.Body.String())
+	}
+	csrf := &http.Cookie{Name: auth.CSRFCookieName, Value: "must-change-csrf"}
+	if w := send(t, srv, "POST", "/api/auth/logout", "", csrf.Value, leaving, csrf); w.Code != http.StatusOK {
+		t.Fatalf("logout: %d %s", w.Code, w.Body.String())
+	}
+	if liveSession(t, srv, leaving) || !liveSession(t, srv, changing) {
+		t.Fatal("logout ended the wrong session")
+	}
+	body, _ := json.Marshal(map[string]string{"current_password": raceOldPassword, "new_password": raceNewPassword})
+	req := httptest.NewRequest("POST", "/api/auth/change-password", strings.NewReader(string(body)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(auth.HeaderCSRF, csrf.Value)
+	req.AddCookie(changing)
+	req.AddCookie(csrf)
+	w = httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("change password: %d %s", w.Code, w.Body.String())
+	}
+	if liveSession(t, srv, changing) {
+		t.Fatal("the session outlived the password change")
+	}
+}

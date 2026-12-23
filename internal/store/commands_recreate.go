@@ -449,16 +449,6 @@ func (t *tenancyStore) SettleDirectCommand(ctx context.Context, endpointID strin
 		match+` AND (outcome='' OR (outcome=? AND result=''))`, append(matchArgs, protocol.OutcomeUnknown))
 }
 
-// FailDirectCommand records that a direct command's frame never left the server. A command
-// already settled is left alone.
-func (t *tenancyStore) FailDirectCommand(ctx context.Context, endpointID, id, detail string) error {
-	err := t.settleDirect(ctx, endpointID, id, protocol.OutcomeFailed, protocol.CleanText(detail, protocol.MaxResultDetailBytes), "", "", nil, `outcome=''`, nil)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	return err
-}
-
 // settleDirect records a direct command's outcome and, in the same transaction, its audit row
 // (auditDirect). set adds assignments (", col=?") and where conditions to the update; it returns
 // ErrNotFound when no row matched.

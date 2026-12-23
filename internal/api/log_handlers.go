@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Busnes-app/kyyard-server/internal/agent/protocol"
+	"github.com/Busnes-app/kyyard-server/internal/auth"
 	"github.com/Busnes-app/kyyard-server/internal/crypto"
 	"github.com/Busnes-app/kyyard-server/internal/permissions"
 	"github.com/Busnes-app/kyyard-server/internal/store"
@@ -194,8 +197,8 @@ func (s *Server) streamLog(w http.ResponseWriter, r *http.Request, a store.Tenan
 			// role narrowed, an account disabled or a session ended between one chunk and the
 			// next must end the stream; the event-driven closes are the fast path and this is
 			// the backstop for anything not wired to one.
-			if !s.stillAllowed(r, a, id) {
-				out.notice("your access to this log was withdrawn")
+			if err := s.recheckLogAccess(r, a, id); err != nil {
+				out.notice(logRecheckNotice(err))
 				return
 			}
 			if out.expired() {
@@ -481,23 +484,53 @@ func downloadName(name string) string {
 	return fmt.Sprintf("%s-%s.log", safe, time.Now().UTC().Format("20060102-150405"))
 }
 
-// stillAllowed asks again whether this reader may hold this stream: the caller must still
-// authenticate, and its membership or token must still carry container.logs on this endpoint.
-// Neither is something that was settled when the stream opened.
-func (s *Server) stillAllowed(r *http.Request, a store.TenantAccess, endpointID string) bool {
-	return s.stillAuthenticated(r, a) && s.store.Tenancy().StillAllowed(r.Context(), a, permissions.ContainerLogs, endpointID) == nil
+// logRecheckNotice is what the reader is told when a recheck ends the stream. Either way the
+// stream ends (it fails closed), but only a definite refusal says the access was withdrawn.
+func logRecheckNotice(err error) string {
+	if errors.Is(err, errAccessWithdrawn) {
+		return "your access to this log was withdrawn"
+	}
+	log.Printf("[API] log stream access check failed: %v", err)
+	return "KyYard is temporarily unavailable, so this stream stopped; open it again in a moment"
 }
 
-// stillAuthenticated re-authenticates the request that started long-running work: the session
-// for a user, the same live bearer for a service token. It writes nothing.
+// errAccessWithdrawn is an access recheck's definite refusal. Any other recheck error is the
+// store not answering: the caller still stops, but must not say the access was taken away.
+var errAccessWithdrawn = errors.New("access withdrawn")
+
+// recheckLogAccess asks again whether this reader may hold this stream: the caller must still
+// authenticate, and its membership or token must still carry container.logs on this endpoint.
+// Neither is something that was settled when the stream opened.
+func (s *Server) recheckLogAccess(r *http.Request, a store.TenantAccess, endpointID string) error {
+	if err := s.recheckAuthenticated(r, a); err != nil {
+		return err
+	}
+	err := s.store.Tenancy().StillAllowed(r.Context(), a, permissions.ContainerLogs, endpointID)
+	if errors.Is(err, store.ErrForbidden) {
+		return errAccessWithdrawn
+	}
+	return err
+}
+
+// stillAuthenticated reports whether the request that started long-running work still
+// authenticates; any failure, the store's included, is a no. It writes nothing.
 func (s *Server) stillAuthenticated(r *http.Request, a store.TenantAccess) bool {
+	return s.recheckAuthenticated(r, a) == nil
+}
+
+// recheckAuthenticated re-authenticates the request that started long-running work: the session
+// for a user, the same live bearer for a service token. A definite refusal is errAccessWithdrawn.
+func (s *Server) recheckAuthenticated(r *http.Request, a store.TenantAccess) error {
 	if a.ServiceTokenID == "" {
 		_, _, err := s.sessions.AuthenticateRequest(r)
-		return err == nil
+		if err != nil && (auth.SignedOut(err) || errors.Is(err, auth.ErrPasswordChangeRequired)) {
+			return errAccessWithdrawn
+		}
+		return err
 	}
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
-		return false
+		return errAccessWithdrawn
 	}
 	var tok *store.ServiceToken
 	var err error
@@ -506,5 +539,13 @@ func (s *Server) stillAuthenticated(r *http.Request, a store.TenantAccess) bool 
 	} else {
 		tok, err = s.store.Tenancy().LookupServiceToken(r.Context(), token)
 	}
-	return err == nil && tok.ID == a.ServiceTokenID
+	switch {
+	case errors.Is(err, store.ErrForbidden):
+		return errAccessWithdrawn
+	case err != nil:
+		return err
+	case tok.ID != a.ServiceTokenID:
+		return errAccessWithdrawn
+	}
+	return nil
 }

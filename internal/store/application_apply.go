@@ -368,10 +368,11 @@ func (t *tenancyStore) checkFrame(ctx context.Context, tx *sql.Tx, a TenantAcces
 	return nil
 }
 
-// FailDeployment records that the frame never left the server. An unknown row qualifies too:
-// a disconnect may have abandoned it first, but the server knows nothing reached the agent.
+// FailDeployment records that the frame never left the server. An unknown row qualifies only
+// when its connection's end wrote it (AbandonedDetail) while the sender held it: the server
+// knows nothing reached the agent. Any other unknown, and every result, is left alone.
 func (t *tenancyStore) FailDeployment(ctx context.Context, id, detail string) error {
-	_, err := t.systemTransition(ctx, `id=? AND state IN ('applying','unknown')`, id, `state='failed',detail=?,settled_at=?`, []any{protocol.CleanText(detail, 255), time.Now().UTC()}, "not_sent", "failure")
+	_, err := t.systemTransition(ctx, `id=? AND (state='applying' OR (state='unknown' AND detail='`+AbandonedDetail+`'))`, id, `state='failed',detail=?,settled_at=?`, []any{protocol.CleanText(detail, 255), time.Now().UTC()}, "not_sent", "failure")
 	return err
 }
 
@@ -384,9 +385,19 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 		return 0, err
 	}
 	defer tx.Rollback()
+	total, err := t.systemTransitionTx(ctx, tx, filter, []any{arg}, set, setArgs, outcome, result)
+	if err != nil {
+		return 0, err
+	}
+	return total, tx.Commit()
+}
+
+// systemTransitionTx is systemTransition inside the caller's audited transaction (beginTx with
+// the audit lock), for a filter with any number of arguments.
+func (t *tenancyStore) systemTransitionTx(ctx context.Context, tx *sql.Tx, filter string, filterArgs []any, set string, setArgs []any, outcome, result string) (int64, error) {
 	type row struct{ id, org, env, app, kind, correlation string }
 	var affected []row
-	rows, err := tx.QueryContext(ctx, t.store.rebind(`SELECT id,organization_id,environment_id,application_id,kind,correlation_id FROM deployments WHERE `+filter), arg)
+	rows, err := tx.QueryContext(ctx, t.store.rebind(`SELECT id,organization_id,environment_id,application_id,kind,correlation_id FROM deployments WHERE `+filter), filterArgs...)
 	if err != nil {
 		return 0, err
 	}
@@ -407,7 +418,7 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 	now := time.Now().UTC()
 	var total int64
 	for _, r := range affected {
-		args := append(append([]any{}, setArgs...), r.id, arg)
+		args := append(append(append([]any{}, setArgs...), r.id), filterArgs...)
 		res, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET `+set+` WHERE id=? AND `+filter), args...)
 		if err != nil {
 			return 0, err
@@ -428,7 +439,7 @@ func (t *tenancyStore) systemTransition(ctx context.Context, filter string, arg 
 		}
 		total++
 	}
-	return total, tx.Commit()
+	return total, nil
 }
 
 // auditResults maps a deployment outcome onto the audit table's result vocabulary; the
@@ -754,10 +765,32 @@ func (t *tenancyStore) RefuseDeploymentResult(ctx context.Context, endpointID, i
 	return tx.Commit()
 }
 
-// AbandonDeployments marks what was applying when the connection ended as unknown. The
-// agent keeps the real answer and re-sends it on reconnect.
-func (t *tenancyStore) AbandonDeployments(ctx context.Context, endpointID string) (int64, error) {
-	return t.systemTransition(ctx, `endpoint_id=? AND state='applying'`, endpointID, `state='unknown',detail=?`, []any{"the connection ended before a result arrived"}, "abandoned", auditResults[protocol.OutcomeUnknown])
+// MarkDeploymentDispatched names the connection session the applying deployment's frame is
+// about to be handed to, so only that connection's end abandons it. It is written before the
+// frame is queued, in one statement that holds only while the endpoint row still names session:
+// false means another connection holds the endpoint (or none does), and the frame must not be
+// sent. A row whose result already arrived, or that is already named, is left alone (false too).
+func (t *tenancyStore) MarkDeploymentDispatched(ctx context.Context, id, session string) (bool, error) {
+	if session == "" {
+		return false, ErrInvalid
+	}
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE deployments SET session_id=? WHERE id=? AND state='applying' AND session_id='' AND EXISTS (SELECT 1 FROM endpoints e WHERE e.id=deployments.endpoint_id AND e.session_id=?)`), session, id, session)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// AbandonDeployments marks what the connection session was applying when it ended as unknown.
+// The agent keeps the real answer and re-sends it on reconnect, and that answer still settles
+// the row whichever connection delivers it. A later connection's deployments are not this
+// one's to abandon.
+func (t *tenancyStore) AbandonDeployments(ctx context.Context, session string) (int64, error) {
+	if session == "" {
+		return 0, nil
+	}
+	return t.systemTransition(ctx, `session_id=? AND state='applying'`, session, `state='unknown',detail=?`, []any{AbandonedDetail}, "abandoned", auditResults[protocol.OutcomeUnknown])
 }
 
 type RemovalBody struct {

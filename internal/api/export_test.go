@@ -87,6 +87,20 @@ func SetDigestResolverForTest(s *Server, r store.DigestResolver) { s.digestResol
 // SetAllowPrivilegedForTest sets KY_CONTAINER_ALLOW_PRIVILEGED. Test-only.
 func SetAllowPrivilegedForTest(s *Server, on bool) { s.config.Container.AllowPrivileged = on }
 
+// SetBeforeOfflineWritesForTest runs f in each claimed connection's end between freeing the slot
+// and writing offline and abandoned work; the func f returns, if any, runs after those writes.
+func SetBeforeOfflineWritesForTest(s *Server, f func(endpointID string) (after func())) {
+	s.beforeOfflineWrites = f
+}
+
+// SetBeforeClaimForTest runs f as each admitted connection is about to claim its endpoint.
+// Test-only.
+func SetBeforeClaimForTest(s *Server, f func(endpointID string)) { s.beforeClaim = f }
+
+// SetHandOffStepForTest runs f after tracked work is named on a connection ("named") and after
+// its frame is queued ("queued"). Test-only.
+func SetHandOffStepForTest(s *Server, f func(endpointID, step string)) { s.handOffStep = f }
+
 // SetPlanInspectorForTest replaces the agent round trip of each plan-time inspection. Test-only.
 func SetPlanInspectorForTest(s *Server, f func(context.Context, protocol.InspectionTarget) (protocol.ContainerInspection, error)) {
 	s.planInspector = f
@@ -129,7 +143,16 @@ var ErrInspectionInvalidForTest = errInspectionInvalid
 
 // StillAllowedForTest runs a log stream's periodic re-check. Test-only.
 func StillAllowedForTest(s *Server, r *http.Request, a store.TenantAccess, endpointID string) bool {
-	return s.stillAllowed(r, a, endpointID)
+	return s.recheckLogAccess(r, a, endpointID) == nil
+}
+
+// LogRecheckNoticeForTest is what a log stream says when its periodic re-check ends it,
+// empty while the reader is still allowed. Test-only.
+func LogRecheckNoticeForTest(s *Server, r *http.Request, a store.TenantAccess, endpointID string) string {
+	if err := s.recheckLogAccess(r, a, endpointID); err != nil {
+		return logRecheckNotice(err)
+	}
+	return ""
 }
 
 var TrackedReferenceForTest = trackedReference

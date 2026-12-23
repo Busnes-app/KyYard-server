@@ -11,6 +11,7 @@ import (
 
 	"github.com/Busnes-app/ky-primitives/password"
 	"github.com/Busnes-app/kyyard-server/internal/agent/protocol"
+	"github.com/Busnes-app/kyyard-server/internal/auth"
 	"github.com/Busnes-app/kyyard-server/internal/crypto"
 	"github.com/Busnes-app/kyyard-server/internal/sso"
 	"github.com/Busnes-app/kyyard-server/internal/store"
@@ -113,9 +114,8 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, 200, providers)
 }
 func (s *Server) handleSaveProvider(w http.ResponseWriter, r *http.Request) {
-	user, _, authErr := s.sessions.AuthenticateRequest(r)
-	if authErr != nil {
-		s.writeError(w, 401, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	var p sso.Provider
@@ -172,9 +172,8 @@ func (s *Server) handleSaveProvider(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, 201, p)
 }
 func (s *Server) handleDeleteProvider(w http.ResponseWriter, r *http.Request) {
-	user, _, authErr := s.sessions.AuthenticateRequest(r)
-	if authErr != nil {
-		s.writeError(w, 401, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	s.providersMu.Lock()
@@ -253,9 +252,8 @@ func (s *Server) handleProviderLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSSOLinkOptions(w http.ResponseWriter, r *http.Request) {
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		s.writeError(w, 401, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	if user.SSOProvider != "local" || user.PasswordHash == "" {
@@ -279,7 +277,7 @@ func (s *Server) handleSSOLinkOptions(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLinkProvider(w http.ResponseWriter, r *http.Request) {
 	user, session, err := s.sessions.AuthenticateRequest(r)
 	if err != nil {
-		s.writeError(w, 401, "Authentication required")
+		s.writeAuthError(w, err)
 		return
 	}
 	if user.SSOProvider != "local" || user.PasswordHash == "" {
@@ -397,6 +395,10 @@ func (s *Server) handleProviderCallback(w http.ResponseWriter, r *http.Request) 
 	if attempt.Link != nil {
 		link := attempt.Link
 		user, session, err := s.sessions.AuthenticateRequest(r)
+		if err != nil && !auth.SignedOut(err) && !errors.Is(err, auth.ErrPasswordChangeRequired) {
+			s.writeUnavailable(w, err) // the store did not answer; the link can be retried
+			return
+		}
 		if err != nil || user.ID != link.UserID || session.TokenHash != link.SessionHash {
 			s.writeError(w, 403, "The original account session is required; start linking again")
 			return
@@ -495,9 +497,8 @@ func (s *Server) handleProviderCallback(w http.ResponseWriter, r *http.Request) 
 
 // Credentials and availability may change without changing the provider's identity namespace.
 func (s *Server) handleUpdateProvider(w http.ResponseWriter, r *http.Request) {
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		s.writeError(w, 401, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	var update struct {
@@ -563,9 +564,8 @@ func (s *Server) handleUpdateProvider(w http.ResponseWriter, r *http.Request) {
 // handleAccountSSO lists the provider identities that sign in to the caller's local account,
 // so its owner sees a link they did not make. A removed provider's identity is listed by ID.
 func (s *Server) handleAccountSSO(w http.ResponseWriter, r *http.Request) {
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		s.writeError(w, 401, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	if user.SSOProvider != "local" || user.PasswordHash == "" {

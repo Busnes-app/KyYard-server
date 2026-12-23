@@ -208,15 +208,12 @@ func (s *Server) sendWorkloadFrame(w http.ResponseWriter, r *http.Request, a sto
 		s.tenantError(w, err)
 		return
 	}
-	if !s.agents.deliver(endpoint, envelope(protocol.TypeWorkloadApply, frame)) {
-		if err := s.store.Tenancy().FailDirectCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, "deployment_not_sent"); err != nil {
+	if err := s.handOffCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, envelope(protocol.TypeWorkloadApply, frame), false); err != nil {
+		if err := s.store.Tenancy().FailUnsentCommand(context.WithoutCancel(r.Context()), endpoint, cmd.ID, "deployment_not_sent"); err != nil {
 			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
 		}
-		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "The command could not be sent to the endpoint", "code": "deployment_not_sent"})
+		s.writeUnsent(w, err, "The command could not be sent to the endpoint")
 		return
-	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID); err != nil {
-		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)
 }

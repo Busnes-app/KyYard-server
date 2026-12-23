@@ -98,6 +98,9 @@ func (s *Server) auditBackup(ctx context.Context, userID string, r *http.Request
 
 // actorID is the session user behind an admin request, resolved while the request is live.
 func (s *Server) actorID(r *http.Request) string {
+	if user, _ := r.Context().Value(sessionUserKey{}).(*store.User); user != nil {
+		return user.ID
+	}
 	user, _, err := s.sessions.AuthenticateRequest(r)
 	if err != nil {
 		return ""

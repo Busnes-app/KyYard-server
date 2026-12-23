@@ -15,6 +15,10 @@ Owns session issuance and verification, TOTP token generation/validation, recove
 - Passwords require at least 12 characters (`ValidatePassword`).
 - Active sessions are stored with SHA-256 hashed tokens and verified against secure HttpOnly / SameSite cookies or Bearer headers.
 - Session authentication rejects inactive accounts and deletes their presented session.
+- `SignedOut(err)` is the one test for an `AuthenticateRequest` error meaning "no valid session" (`store.ErrNotFound`, `store.ErrSessionExpired`, and `store.ErrForbidden` for an installer-managed identity no longer assigned to this installation). `InstallerUserAllowed` errors (the store not answering, or an ownership record or configuration it cannot read, logged with the user ID only) pass through and fail closed as 503. Any other error is the store failing to answer and must never be read as signed out.
+- `RevokeSession` ends every session the request presents (Bearer token and session cookie, which may differ) with one `DeleteSessions` statement and returns its error before touching the cookies, so a failed sign-out ends none and a retry can still end them; `ClearCookies` alone expires them.
+- `RestoreCSRFCookie` issues a fresh CSRF cookie only on a GET authenticated by its own session cookie that carries none (never for a Bearer session); `/api/auth/me` calls it so a browser that lost the cookie can sign out. Sign-out is never CSRF-exempt.
+- A session found on an inactive account is deleted on sight; a failed delete is logged with the store error only, no user or session data, and the request still reads as signed out.
 - PoW solutions must carry unexpired server-signed challenge metadata. `PoWVerifier` accepts each signature once, remembering it until expiry (10 000 entries; at the cap expired entries go, then a random one).
 - Password verification creates a five-minute opaque MFA transaction; MFA endpoints never accept a user ID and consume the transaction once.
 - Single-use recovery codes are invalidated immediately upon redemption.

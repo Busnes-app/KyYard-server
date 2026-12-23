@@ -23,13 +23,8 @@ type accountRequest struct {
 // accountUser authenticates a signed-in local-password account, charges budget, and
 // decodes the body. Federated accounts have no local password to prove, so they are refused.
 func (s *Server) accountUser(w http.ResponseWriter, r *http.Request, budget string, limit int, window time.Duration) (*store.User, *accountRequest, bool) {
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if errors.Is(err, auth.ErrPasswordChangeRequired) {
-		s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-		return nil, nil, false
-	}
-	if err != nil {
-		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return nil, nil, false
 	}
 	if user.SSOProvider != "local" || user.PasswordHash == "" {
@@ -236,7 +231,7 @@ func (s *Server) handleAccountPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	user.PasswordHash = hash
 	if _, _, err := s.sessions.IssueSession(r.Context(), w, r, user); err != nil {
-		_ = s.sessions.RevokeSession(r.Context(), w, r)
+		s.sessions.ClearCookies(w) // the password transaction already ended every session
 		s.writeJSON(w, http.StatusOK, map[string]bool{"password_changed": true, "login_required": true})
 		return
 	}

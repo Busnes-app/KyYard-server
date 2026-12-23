@@ -44,9 +44,7 @@ func TestReconcileAfterStartSettlesInFlightCommands(t *testing.T) {
 	e1 := reconcileEndpoint(t, st, a, "host-1")
 	e2 := reconcileEndpoint(t, st, a, "host-2")
 	dispatched := reconcileCommand(t, st, a, e1)
-	if err := ts.MarkCommandDispatched(ctx, dispatched.ID); err != nil {
-		t.Fatal(err)
-	}
+	dispatchOn(t, ts, e1, dispatched.ID, testSession)
 	pending := reconcileCommand(t, st, a, e1)
 	// An answered command beside pending ones: the UPDATE must not overwrite it.
 	answered := reconcileCommand(t, st, a, e1)
@@ -125,9 +123,7 @@ func TestReconcileAfterStartHonoursFirstAnswer(t *testing.T) {
 	ts := st.Tenancy()
 	e := reconcileEndpoint(t, st, a, "host-1")
 	cmd := reconcileCommand(t, st, a, e)
-	if err := ts.MarkCommandDispatched(ctx, cmd.ID); err != nil {
-		t.Fatal(err)
-	}
+	dispatchOn(t, ts, e, cmd.ID, testSession)
 	if err := ts.SettleCommand(ctx, e, cmd.ID, protocol.OutcomeSucceeded, "ok"); err != nil {
 		t.Fatal(err)
 	}

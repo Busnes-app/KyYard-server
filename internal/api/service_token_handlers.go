@@ -20,7 +20,8 @@ const (
 
 // handleClaimServiceToken is unauthenticated: a six-digit code inside its 15 minutes is the
 // whole proof, so the limits are what keep guessing impractical. Both are checked before the
-// body is read, and every refusal is the same 403.
+// body is read, and every refusal is the same 403. A store fault is a 503: the code was not
+// judged and stays claimable.
 func (s *Server) handleClaimServiceToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	ip := s.requestIP(r)
@@ -43,11 +44,11 @@ func (s *Server) handleClaimServiceToken(w http.ResponseWriter, r *http.Request)
 		if aerr := s.store.Audit().LogAudit(r.Context(), &store.AuditRecord{UserID: "anonymous", Action: "service_token.claim", Details: "service=" + protocol.CleanText(req.ServiceName, 64), IPAddress: ip, Scope: "platform", Result: "denied"}); aerr != nil {
 			log.Printf("[SERVICE] claim audit failed for %s: %v", ip, aerr)
 		}
-	} else if err != nil {
-		log.Printf("[SERVICE] claim failed for %s: %v", ip, err)
+		s.writeError(w, http.StatusForbidden, "Pairing refused")
+		return
 	}
 	if err != nil {
-		s.writeError(w, http.StatusForbidden, "Pairing refused")
+		s.writeUnavailable(w, err)
 		return
 	}
 	s.writeJSON(w, http.StatusOK, issue)

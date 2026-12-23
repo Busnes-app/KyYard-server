@@ -22,9 +22,8 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	if !user.MustChangePassword || user.SSOProvider != "local" {
@@ -80,6 +79,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 			log.Printf("[SECURITY] could not remove %s: %v", path, err)
 		}
 	}
-	_ = s.sessions.RevokeSession(r.Context(), w, r)
+	// The password transaction already ended every session, this one included; only the cookies remain.
+	s.sessions.ClearCookies(w)
 	s.writeJSON(w, http.StatusOK, map[string]bool{"password_changed": true, "login_required": true})
 }

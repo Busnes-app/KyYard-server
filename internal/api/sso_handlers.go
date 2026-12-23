@@ -15,7 +15,7 @@ import (
 func (s *Server) handleKySignOnSyncWebhook(w http.ResponseWriter, r *http.Request) {
 	if _, managed, err := s.store.InstallerConfiguration(r.Context()); err != nil || managed {
 		if err != nil {
-			s.writeError(w, 503, "Directory unavailable")
+			s.directoryUnavailable(w, "setup unreadable")
 			return
 		}
 		s.handleInstallerDirectory(w, r)

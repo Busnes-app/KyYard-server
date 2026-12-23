@@ -128,8 +128,8 @@ func (u *userStore) UnlinkSSO(ctx context.Context, userID, passwordHash, provide
 		if err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n != 1 {
-			return ErrNotFound
+		if err := requireRow(res, ErrNotFound); err != nil {
+			return err
 		}
 		for _, table := range []string{"sessions", "mfa_challenges"} {
 			if _, err := tx.ExecContext(ctx, u.store.rebind(`DELETE FROM `+table+` WHERE user_id = ? AND sso_provider = ?`), userID, provider); err != nil {

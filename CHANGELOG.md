@@ -2,6 +2,86 @@
 
 ## Unreleased
 
+- **Installer-managed directory: a removal applies whatever was changed on the account here.** When a
+  managed account had been given a local password, a removal or deactivation from KyIdentity was
+  refused with 422 and not sent again, so the account stayed active. It now applies at once: the
+  account becomes inactive and its sessions end. Giving access back needs the role that setup
+  assigned and no local password. That, and any event for an account that belongs to another sign-in
+  now, answers 503, so KyIdentity sends the event again and it applies once the account is repaired.
+  A removal for an account that is gone is recorded as applied. No configuration or schema change.
+
+- **Installer-managed directory: temporary failures now answer 503.** When the server could not
+  apply a signed directory delivery (`POST /api/installer/directory` and the managed sync alias)
+  because its database failed, it answered 422 as if the delivery had been refused. It now answers
+  503 with `Retry-After`, so the same delivery can be sent again. A delivery that can never apply
+  (an older or conflicting revision, a person who was not assigned) is still 422, a wrong
+  signature 401.
+  The same goes for a cause on the server's own side: a missing or unreadable setup, directory
+  record or credential. The delivery applies once that is repaired, and the log names a fixed
+  category instead of the raw error. Without a managed setup the route answered 404; that is 503
+  too.
+
+- **PostgreSQL: a stalled connection attempt no longer stalls the server for minutes.** Each
+  attempt now gives up after 5 seconds unless `KY_DB_DSN` sets a non-zero `connect_timeout`.
+  Before, one attempt that a database or router accepted and never answered held every request
+  waiting for a connection until TCP gave up, about two minutes. A server slower than 5 seconds
+  to accept a connection now fails that attempt; set `connect_timeout` (seconds) in the DSN to
+  allow longer; with several hosts in the DSN the limit applies to each host in turn. SQLite
+  installs are unaffected.
+
+- **A failed session lookup no longer reads as signed out.** When the database cannot answer,
+  routes that need a session, `/api/auth/me`, `/api/settings` and service-token requests answer
+  503 (`"code":"unavailable"`, `Retry-After: 5`) instead of 401 or `{"authenticated":false}`,
+  and the web app shows "temporarily unavailable" with a Try again button instead of the
+  sign-in form. 401 now means only a missing, expired, unknown or revoked credential; API
+  clients and kyPulse should retry a 503 and keep their session or token.
+
+- **Sign-out no longer reports success when the session could not be deleted.** It answers 503,
+  keeps the cookies so a retry can end the session, and the web app says "You're not signed out
+  yet. Try again."
+
+- **Sign-out ends every session it is shown.** A request carrying both a Bearer token and a
+  session cookie of different sessions now ends both, in one statement; before, only the Bearer
+  session ended while the other's cookie was cleared. A browser that lost its CSRF cookie is no
+  longer stuck signed in: `GET /api/auth/me` issues the cookie again and the web app retries the
+  sign-out once. A failed delete of an inactive account's session is now logged.
+
+- **Refusals stay refusals; outages stay outages.** An installer-managed account removed from
+  this installation is signed out again (401, `authenticated:false`) instead of seeing
+  "temporarily unavailable"; a store failure in that check is 503. An agent token the store
+  cannot check gets 503 with `Retry-After` on `/mcp`, without counting or auditing it as a failed
+  sign-in. A live log stream whose access check hits a store failure still stops, but says
+  KyYard is temporarily unavailable rather than that access was withdrawn. A sign-out answered
+  401 shows the sign-in page only when `/api/auth/me` then says `authenticated:false`, and
+  `/api/auth/me` is sent with `Cache-Control: no-store`.
+
+- **A dropped agent connection no longer knocks out its replacement.** When an agent reconnected
+  quickly, the old connection's clean-up could land after the new one had taken over, mark the
+  endpoint offline while it was connected and settle the new connection's commands and
+  deployments as `unknown`; an operation could then fail with `adoption_changed` or
+  `endpoint_offline` against a live host. Each connection now carries its own session, and its
+  clean-up touches only the endpoint state, commands and deployments of that session. A
+  connection displaced before it took over writes nothing, and a command or deployment is sent
+  only once it is recorded against the connection that still holds the endpoint: one handed to a
+  connection that is ending is answered `endpoint_offline` or `deployment_not_sent` and its row
+  reads failed, even when the ending connection's clean-up had already marked it `unknown` (it is
+  settled `unknown` only if the frame was already queued), instead of being left in progress. A
+  connection displaced by its agent's new one takes no further work, and when the agent's next
+  connection takes over it settles as `unknown` anything an earlier connection left in progress,
+  so a clean-up the database refused cannot keep a container edit blocked until its deadline. At
+  start, every endpoint still marked active is set offline until its agent reconnects. Database
+  migration 49 adds the session columns; it runs on a server with work in flight, and rows from
+  before it are settled as before (commands at start, deployments by their deadline). No
+  configuration change.
+
+- **A database fault during a revoke, claim or enrollment no longer reads as a refusal.** When the
+  database accepted a write but could not say whether it changed a row, KyYard answered "not
+  found" or recorded a denied attempt, and a directory event was answered as already applied.
+  These calls now fail as a server fault and leave no change, so a retry works. Pairing a service
+  and enrolling an agent answer 503 for any database fault instead of 403 and 401, and a suite
+  operation whose result could not be saved answers 503 instead of its old state. The expiry of
+  an unused agent token can no longer be saved without its audit row.
+
 - **Capacity for shared office addresses on SSO sign-in.** An SSO sign-in start was limited to
   10 a minute per address, and only 256 sign-ins could be in progress at once, with the oldest
   dropped to make room. Starts now allow `KY_RATE_LIMIT_SSO_START_PER_MINUTE` per IPv4 address
