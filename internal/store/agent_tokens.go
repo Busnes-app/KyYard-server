@@ -148,10 +148,7 @@ func (t *tenancyStore) RevokeAgentToken(ctx context.Context, a TenantAccess, id 
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
-			return ErrNotFound
-		}
-		return nil
+		return requireRow(res, ErrNotFound)
 	})
 }
 
@@ -234,7 +231,12 @@ func (t *tenancyStore) ExpireIdleAgentTokens(ctx context.Context, now time.Time,
 		if err != nil {
 			return nil, err
 		}
-		if n, _ := res.RowsAffected(); n != 1 {
+		// An unread count must not commit the revocation without its audit row.
+		n, err := rowsAffected(res)
+		if err != nil {
+			return nil, err
+		}
+		if n != 1 {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, t.store.rebind(`INSERT INTO audit_records (user_id,action,resource,details,ip_address,created_at,scope,organization_id,environment_id,correlation_id,result) VALUES (?,?,?,?,?,?,?,?,?,?,?)`), "service:"+tok.ID, "agent_token.expired", tok.ID, "unused for 90 days", "", now.UTC(), "organization", tok.OrganizationID, "", uuid.NewString(), "success"); err != nil {

@@ -33,10 +33,24 @@ var (
 // bind and a published port) and "db", both on a pulled image the inventory lists.
 func directFixture(t *testing.T, capabilities []string) terminalFixture {
 	t.Helper()
-	f := newTerminalFixture(t)
+	return directFixtureWithStore(t, capabilities, nil)
+}
+
+// directFixtureWithStore is directFixture with the server's store wrapped by wrap.
+func directFixtureWithStore(t *testing.T, capabilities []string, wrap func(store.Store) store.Store) terminalFixture {
+	t.Helper()
+	f := newTerminalFixtureWithStore(t, wrap)
+	directHost(t, f, capabilities, uint64(time.Now().Unix())+2)
+	return f
+}
+
+// directHost reports, on the fixture's live connection, the capabilities and the inventory a
+// direct command needs.
+func directHost(t *testing.T, f terminalFixture, capabilities []string, generation uint64) {
+	t.Helper()
 	writeEnvelope(t, f.ctx, f.ag.conn, protocol.TypeHello, protocol.Hello{Capabilities: capabilities})
 	writeEnvelope(t, f.ctx, f.ag.conn, protocol.TypeInventory, protocol.Snapshot{
-		Generation: uint64(time.Now().Unix()) + 2, ObservedAt: time.Now(), Engine: protocol.Engine{Version: "1"},
+		Generation: generation, ObservedAt: time.Now(), Engine: protocol.Engine{Version: "1"},
 		Containers: []protocol.Container{
 			{ID: terminalSpec.Container, Name: "web", ImageID: directImage, CreatedAt: directCreated, State: "running", Labels: map[string]string{}, Networks: []string{"bridge"},
 				Ports: []protocol.Port{{HostIP: "0.0.0.0", Host: 8080, Container: 80, Protocol: "tcp"}}, Mounts: []protocol.Mount{{Kind: protocol.MountBind, Source: "/srv/web", Target: "/data", ReadOnly: true}}},
@@ -48,7 +62,6 @@ func directFixture(t *testing.T, capabilities []string) terminalFixture {
 		Networks: []protocol.Network{}, Volumes: []protocol.Volume{},
 	})
 	syncAgent(t, f)
-	return f
 }
 
 // syncAgent proves every frame written before it has been handled: the loop is sequential.

@@ -121,10 +121,13 @@ func (s *Server) withMCPAuth(next http.Handler) http.Handler {
 		if isBearer && strings.HasPrefix(bearer, store.AgentTokenPrefix) {
 			tok, err = s.store.Tenancy().AuthenticateAgentToken(r.Context(), bearer, ip, time.Now())
 		}
+		if err != nil && !errors.Is(err, store.ErrForbidden) {
+			// The store did not answer: the token may well be valid, so it is neither refused,
+			// charged against this address nor audited as a failure.
+			s.writeUnavailable(w, err)
+			return
+		}
 		if err != nil {
-			if !errors.Is(err, store.ErrForbidden) {
-				log.Printf("[MCP] authentication failed for %s: %v", ip, err)
-			}
 			s.allowAttempt(key, mcpFailsPerIP, mcpFailWindow)
 			if isBearer && bearer != "" {
 				// The token is never recorded, nor anything else the caller typed.

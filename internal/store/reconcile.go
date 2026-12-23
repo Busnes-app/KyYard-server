@@ -19,7 +19,10 @@ const reconcileDetail = "the server restarted before a result arrived"
 // policy, in the same transaction; the count returned is commands only. Validations still in
 // grace past their window become `unverifiable` (`the server was not running during the window`),
 // and a named, undecided rollback is decided by the live loop's rule (decideNamedRollbacks),
-// pausing its policy, in the same transaction.
+// pausing its policy, in the same transaction. No agent connection survives the process either:
+// every endpoint still active becomes offline and no endpoint row names a session any more, so
+// nothing can be named on a connection of the previous process; a reconnecting agent claims its
+// endpoint and its inventory makes it active again.
 func (t *tenancyStore) ReconcileAfterStart(ctx context.Context) (int64, error) {
 	tx, err := t.store.beginTx(ctx, true)
 	if err != nil {
@@ -66,6 +69,9 @@ func (t *tenancyStore) ReconcileAfterStart(ctx context.Context) (int64, error) {
 			return 0, err
 		}
 		total += n
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE endpoints SET state=CASE WHEN state='active' THEN 'offline' ELSE state END, session_id='' WHERE state='active' OR session_id<>''`); err != nil {
+		return 0, err
 	}
 	if err := t.reconcilePolicyRuns(ctx, tx); err != nil {
 		return 0, err

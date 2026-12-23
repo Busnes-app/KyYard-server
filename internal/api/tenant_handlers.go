@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Busnes-app/kyyard-server/internal/auth"
 	"github.com/Busnes-app/kyyard-server/internal/crypto"
 	"github.com/Busnes-app/kyyard-server/internal/store"
 )
@@ -25,13 +24,8 @@ func (s *Server) tenantRoute(h func(http.ResponseWriter, *http.Request, store.Te
 			s.serviceRoute(w, r, correlation, token, h)
 			return
 		}
-		user, _, err := s.sessions.AuthenticateRequest(r)
-		if err != nil {
-			if errors.Is(err, auth.ErrPasswordChangeRequired) {
-				s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-			} else {
-				s.writeError(w, http.StatusUnauthorized, "Authentication required")
-			}
+		user := s.authenticate(w, r)
+		if user == nil {
 			return
 		}
 		org, env := r.PathValue("organization"), r.PathValue("environment")
@@ -51,8 +45,12 @@ func (s *Server) tenantRoute(h func(http.ResponseWriter, *http.Request, store.Te
 func (s *Server) serviceRoute(w http.ResponseWriter, r *http.Request, correlation, token string, h func(http.ResponseWriter, *http.Request, store.TenantAccess)) {
 	ip := s.requestIP(r)
 	tok, err := s.store.Tenancy().AuthenticateServiceToken(r.Context(), token, ip)
-	if err != nil {
+	if errors.Is(err, store.ErrForbidden) {
 		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+	if err != nil { // the store did not answer: the token may well be valid
+		s.writeUnavailable(w, err)
 		return
 	}
 	org, env := r.PathValue("organization"), r.PathValue("environment")
@@ -367,13 +365,8 @@ func (s *Server) handleTenantAudit(w http.ResponseWriter, r *http.Request, a sto
 }
 func (s *Server) handleMyOrganizations(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		if errors.Is(err, auth.ErrPasswordChangeRequired) {
-			s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-		} else {
-			s.writeError(w, http.StatusUnauthorized, "Authentication required")
-		}
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	orgs, err := s.store.Tenancy().ListMemberOrganizations(r.Context(), user.ID)

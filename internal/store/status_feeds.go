@@ -168,10 +168,7 @@ func (t *tenancyStore) RevokeStatusFeed(ctx context.Context, a TenantAccess, id 
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
-			return ErrNotFound
-		}
-		return nil
+		return requireRow(res, ErrNotFound)
 	})
 }
 

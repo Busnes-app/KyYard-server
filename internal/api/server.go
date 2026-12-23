@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -74,9 +75,18 @@ type Server struct {
 	stopDetached context.CancelFunc
 	stopping     atomic.Bool
 	agents       agentRegistry
-	logs         *logRegistry
-	execs        execRegistry
-	inspections  inspectionRegistry
+	// beforeOfflineWrites, when set by a test, runs in a connection's end after its slot is
+	// freed and before its offline and abandon writes: a fixed point to land them late. The
+	// func it returns, if any, runs once those writes are done.
+	beforeOfflineWrites func(endpointID string) (after func())
+	// beforeClaim, when set by a test, runs as an admitted connection is about to take the
+	// endpoint's claim lock; handOffStep runs once tracked work is named on a connection
+	// ("named") and once its frame is queued ("queued"). Fixed points for the session tests.
+	beforeClaim func(endpointID string)
+	handOffStep func(endpointID, step string)
+	logs        *logRegistry
+	execs       execRegistry
+	inspections inspectionRegistry
 	// configurations admits configuration reads.
 	configurations inspectionRegistry
 	// imageChecks holds "org/env/app" while an update check runs; one process is the supported
@@ -614,34 +624,56 @@ func (s *Server) requireAdmin(h http.HandlerFunc) http.HandlerFunc {
 // requirePlatform rejects requests without a valid session, or whose platform role lacks action.
 func (s *Server) requirePlatform(action permissions.Action, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, _, err := s.sessions.AuthenticateRequest(r)
-		if err != nil {
-			if errors.Is(err, auth.ErrPasswordChangeRequired) {
-				s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-			} else {
-				s.writeError(w, http.StatusUnauthorized, "Authentication required")
-			}
+		user := s.authenticate(w, r)
+		if user == nil {
 			return
 		}
 		if !permissions.PlatformAllows(user.Role, action) {
 			s.writeError(w, http.StatusForbidden, "Administrator role required")
 			return
 		}
-		h(w, r)
+		h(w, withSessionUser(r, user))
 	}
 }
 
 func (s *Server) requireAuthenticated(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, _, err := s.sessions.AuthenticateRequest(r); err != nil {
-			if errors.Is(err, auth.ErrPasswordChangeRequired) {
-				s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
-			} else {
-				s.writeError(w, http.StatusUnauthorized, "Authentication required")
-			}
+		user := s.authenticate(w, r)
+		if user == nil {
 			return
 		}
-		h(w, r)
+		h(w, withSessionUser(r, user))
+	}
+}
+
+type sessionUserKey struct{}
+
+func withSessionUser(r *http.Request, user *store.User) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), sessionUserKey{}, user))
+}
+
+// authenticate returns the request's session user, or answers through writeAuthError and
+// returns nil.
+func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) *store.User {
+	user, _, err := s.sessions.AuthenticateRequest(r)
+	if err != nil {
+		s.writeAuthError(w, err)
+		return nil
+	}
+	return user
+}
+
+// writeAuthError answers a failed AuthenticateRequest: 403 for a session that must change its
+// password first, 401 for no valid session, and 503 when the store cannot answer, which is
+// never read as signed out.
+func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, auth.ErrPasswordChangeRequired):
+		s.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Change your password before continuing", "code": "password_change_required"})
+	case auth.SignedOut(err):
+		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+	default:
+		s.writeUnavailable(w, err)
 	}
 }
 
@@ -697,7 +729,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.config.SSO.Enabled && r.URL.Path == "/api/sso/kysignon/sync" {
 		_, managed, err := s.store.InstallerConfiguration(r.Context())
 		if err != nil {
-			s.writeError(w, 503, "Directory unavailable")
+			s.directoryUnavailable(w, "setup unreadable")
 			return
 		}
 		if !managed {
@@ -749,4 +781,11 @@ func (s *Server) writeJSON(w http.ResponseWriter, status int, data any) {
 
 func (s *Server) writeError(w http.ResponseWriter, status int, message string) {
 	s.writeJSON(w, status, map[string]string{"error": message})
+}
+
+// writeUnavailable answers a request the store could not serve; the client keeps its session.
+func (s *Server) writeUnavailable(w http.ResponseWriter, err error) {
+	log.Printf("[API] store unavailable: %v", err)
+	w.Header().Set("Retry-After", "5")
+	s.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "KyYard is temporarily unavailable; try again", "code": "unavailable"})
 }

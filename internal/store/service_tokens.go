@@ -126,8 +126,8 @@ func (t *tenancyStore) ClaimServiceToken(ctx context.Context, code, serviceName,
 	if err != nil {
 		return nil, err
 	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return nil, ErrForbidden
+	if err := requireRow(res, ErrForbidden); err != nil {
+		return nil, err
 	}
 	secret := make([]byte, serviceTokenBytes)
 	if _, err := rand.Read(secret); err != nil {
@@ -170,7 +170,8 @@ func (t *tenancyStore) LookupServiceToken(ctx context.Context, token string) (*S
 }
 
 // AuthenticateServiceToken is LookupServiceToken for a request: it also stamps last_used_at
-// and last_ip, at most once per lastUsedEvery. The API answers 401 to any error.
+// and last_ip, at most once per lastUsedEvery. The API answers 401 to ErrForbidden (unknown or
+// revoked) and 503 to any other error.
 func (t *tenancyStore) AuthenticateServiceToken(ctx context.Context, token, ip string) (*ServiceToken, error) {
 	tok, err := t.LookupServiceToken(ctx, token)
 	if err != nil {
@@ -223,10 +224,7 @@ func (t *tenancyStore) RevokeServiceToken(ctx context.Context, a TenantAccess, i
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
-			return ErrNotFound
-		}
-		return nil
+		return requireRow(res, ErrNotFound)
 	})
 }
 

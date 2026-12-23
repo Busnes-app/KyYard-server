@@ -205,7 +205,8 @@ func (s *Server) discoverAgentImage(ctx context.Context) string {
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
 
 // handleAgentEnroll is the only agent-facing route in this slice. It has no session: the
-// token selects the tenant, the proof binds the key, and every refusal is the same 401.
+// token selects the tenant, the proof binds the key, and every refusal is the same 401. A store
+// fault is a 503: the token was not judged and stays usable.
 func (s *Server) handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !s.allowAttempt("enroll:"+s.limitIP(r), 10, time.Minute) {
@@ -235,8 +236,11 @@ func (s *Server) handleAgentEnroll(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrAlreadyExists):
 		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "Endpoint name already used in this organization", "code": "name_taken"})
 		return
-	case err != nil:
+	case errors.Is(err, store.ErrForbidden):
 		s.writeError(w, http.StatusUnauthorized, "Enrollment refused")
+		return
+	case err != nil:
+		s.writeUnavailable(w, err)
 		return
 	}
 	instFP := s.instanceFingerprint()
@@ -642,17 +646,21 @@ func (s *Server) handleDispatchCommand(w http.ResponseWriter, r *http.Request, a
 		Endpoint: cmd.EndpointID, Deadline: cmd.Deadline, Action: cmd.Action,
 		Container: cmd.ContainerID, Reference: cmd.Reference, Expects: cmd.Expects,
 	})
-	if !s.agents.deliverCommand(id, cmd.ID, frame) {
+	if err := s.handOffCommand(context.WithoutCancel(r.Context()), id, cmd.ID, frame, true); err != nil {
 		// Never sent, so nothing needs reconciling: say so plainly rather than leaving a row
-		// in flight that an operator would have to chase.
-		_ = s.store.Tenancy().SettleCommand(r.Context(), id, cmd.ID, protocol.OutcomeFailed, "the endpoint was not connected")
+		// in flight that an operator would have to chase. An unknown the connection's end wrote
+		// meanwhile becomes failed too: the frame certainly did not leave.
+		detail := "the endpoint was not connected"
+		if !errors.Is(err, store.ErrEndpointOffline) {
+			detail = "the command could not be sent to the endpoint"
+		}
+		if err := s.store.Tenancy().FailUnsentCommand(context.WithoutCancel(r.Context()), id, cmd.ID, detail); err != nil {
+			log.Printf("command %s: recording an unsent frame: %v", cmd.ID, err)
+		}
 		cmd.Outcome = protocol.OutcomeFailed
-		cmd.Detail = "the endpoint was not connected"
+		cmd.Detail = detail
 		s.writeJSON(w, http.StatusConflict, cmd)
 		return
-	}
-	if err := s.store.Tenancy().MarkCommandDispatched(r.Context(), cmd.ID); err != nil {
-		log.Printf("command %s: marking dispatched: %v", cmd.ID, err)
 	}
 	s.writeJSON(w, http.StatusAccepted, cmd)
 }

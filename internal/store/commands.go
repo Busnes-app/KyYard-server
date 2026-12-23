@@ -209,16 +209,53 @@ func (t *tenancyStore) CreateCommand(ctx context.Context, a TenantAccess, endpoi
 	return cmd, nil
 }
 
-// MarkCommandDispatched records that the frame reached the socket. Until this is set the
-// command was never sent; a restart settles it as unknown so it stops looking pending.
-func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id string) error {
-	_, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=? WHERE id=? AND dispatched_at IS NULL`), time.Now().UTC(), id)
+// MarkCommandDispatched names the connection session the command's frame is about to be handed
+// to, before it is queued, in one statement that holds only while the endpoint row still names
+// session: false means another connection holds the endpoint (or none does), or the command was
+// already named, and the frame must not be sent. Until this is set the command was never sent;
+// a restart settles it as unknown so it stops looking pending. Only that connection's end
+// abandons it.
+func (t *tenancyStore) MarkCommandDispatched(ctx context.Context, id, session string) (bool, error) {
+	if session == "" {
+		return false, ErrInvalid
+	}
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET dispatched_at=?, session_id=? WHERE id=? AND dispatched_at IS NULL AND EXISTS (SELECT 1 FROM endpoints e WHERE e.id=endpoint_commands.endpoint_id AND e.session_id=?)`), time.Now().UTC(), session, id, session)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// AbandonedDetail is the detail a connection's end writes on work it took and left unanswered
+// (outcome or state unknown). FailUnsentCommand and FailDeployment recognise it, and only it.
+const AbandonedDetail = "the connection ended before a result arrived"
+
+// FailUnsentCommand records that a command's frame certainly never left the server: its sender
+// was refused before or at the queue. Either kind of command (a result or a deployment.result
+// settles it) becomes failed with detail, from an empty outcome or from the unknown its
+// connection's end wrote (AbandonedDetail) while the sender held it. A real answer is never
+// touched: it carries the agent's own detail, or for a direct command its stored result.
+func (t *tenancyStore) FailUnsentCommand(ctx context.Context, endpointID, id, detail string) error {
+	detail = protocol.CleanText(detail, protocol.MaxResultDetailBytes)
+	res, err := t.store.db.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE id=? AND endpoint_id=? AND (outcome='' OR (outcome=? AND detail=?)) AND action NOT IN `+directIn),
+		append([]any{protocol.OutcomeFailed, detail, time.Now().UTC(), id, endpointID, protocol.OutcomeUnknown, AbandonedDetail}, settledByResult...)...)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 1 {
+		return err
+	}
+	err = t.settleDirect(ctx, endpointID, id, protocol.OutcomeFailed, detail, "", "", nil, `(outcome='' OR (outcome=? AND detail=? AND result=''))`, []any{protocol.OutcomeUnknown, AbandonedDetail})
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	return err
 }
 
 // SettleCommand records an outcome once. The first answer wins: a late duplicate from an agent
 // that retried, or an unknown written when the socket dropped, must not overwrite a real one.
-// A direct command is not its to settle (SettleDirectCommand, FailDirectCommand).
+// A direct command is not its to settle (SettleDirectCommand, FailUnsentCommand).
 func (t *tenancyStore) SettleCommand(ctx context.Context, endpointID, id, outcome, detail string) error {
 	switch outcome {
 	case protocol.OutcomeSucceeded, protocol.OutcomeFailed, protocol.OutcomeDenied, protocol.OutcomeTimedOut, protocol.OutcomeUnknown:
@@ -231,24 +268,37 @@ func (t *tenancyStore) SettleCommand(ctx context.Context, endpointID, id, outcom
 	return err
 }
 
-// AbandonCommands settles everything still in flight for an endpoint as unknown. The socket
-// going is not evidence that the work did not happen, so the outcome says exactly that rather
-// than guessing at failure, and nothing is retried on its own. A direct command gets its
-// outcome audit row (code disconnected) like any other settle.
-func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID string) (int64, error) {
+// AbandonCommands settles everything the connection session took and has not answered as
+// unknown. The socket going is not evidence that the work did not happen, so the outcome says
+// exactly that rather than guessing at failure, and nothing is retried on its own. A direct
+// command gets its outcome audit row (code disconnected) like any other settle. Work a later
+// connection of the same endpoint took is not this connection's to abandon.
+func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID, session string) (int64, error) {
 	tx, err := t.store.beginTx(ctx, true)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	const inFlight = `endpoint_id=? AND outcome='' AND dispatched_at IS NOT NULL`
-	direct, err := t.directIDs(ctx, tx, inFlight, endpointID)
+	n, err := t.abandonCommandsTx(ctx, tx, endpointID, `session_id=?`, session)
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
+}
+
+// abandonCommandsTx settles as unknown the endpoint's dispatched, unanswered commands whose
+// session matches sessionFilter (never the empty session), inside the caller's audited
+// transaction. Direct commands get their outcome audit row.
+func (t *tenancyStore) abandonCommandsTx(ctx context.Context, tx *sql.Tx, endpointID, sessionFilter string, sessionArgs ...any) (int64, error) {
+	inFlight := `endpoint_id=? AND ` + sessionFilter + ` AND session_id<>'' AND outcome='' AND dispatched_at IS NOT NULL`
+	filterArgs := append([]any{endpointID}, sessionArgs...)
+	direct, err := t.directIDs(ctx, tx, inFlight, filterArgs...)
 	if err != nil {
 		return 0, err
 	}
 	now := time.Now().UTC()
 	result, err := tx.ExecContext(ctx, t.store.rebind(`UPDATE endpoint_commands SET outcome=?, detail=?, settled_at=? WHERE `+inFlight),
-		protocol.OutcomeUnknown, "the connection ended before a result arrived", now, endpointID)
+		append([]any{protocol.OutcomeUnknown, AbandonedDetail, now}, filterArgs...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -257,8 +307,7 @@ func (t *tenancyStore) AbandonCommands(ctx context.Context, endpointID string) (
 			return 0, err
 		}
 	}
-	n, _ := result.RowsAffected()
-	return n, tx.Commit()
+	return result.RowsAffected()
 }
 
 // ReadCommand returns one command in the caller's scope.

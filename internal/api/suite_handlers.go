@@ -109,9 +109,8 @@ func (s *Server) handleSuiteStart(w http.ResponseWriter, r *http.Request) {
 	if !s.suiteConfigured(w) {
 		return
 	}
-	user, _, err := s.sessions.AuthenticateRequest(r)
-	if err != nil {
-		s.writeError(w, http.StatusUnauthorized, "Authentication required")
+	user := s.authenticate(w, r)
+	if user == nil {
 		return
 	}
 	var req suiteStartRequest
@@ -164,7 +163,7 @@ func (s *Server) handleSuiteStart(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusInternalServerError, "failure", "record_failed", "Failed to record the suite operation")
 		return
 	}
-	err = s.suite.Start(ctx, suite.Request{ID: id, Kind: req.Kind, Apps: apps, Target: req.Target, AcknowledgeNoBackup: req.AcknowledgeNoBackup, Actor: user.ID,
+	err := s.suite.Start(ctx, suite.Request{ID: id, Kind: req.Kind, Apps: apps, Target: req.Target, AcknowledgeNoBackup: req.AcknowledgeNoBackup, Actor: user.ID,
 		Hostname: req.Hostname, ForwardHost: req.ForwardHost, ForwardPort: req.ForwardPort, CertificateID: req.CertificateID, Bundle: req.Bundle, IdentityClient: req.IdentityClient})
 	var refusal *suite.Error
 	switch {
@@ -264,6 +263,10 @@ func (s *Server) handleSuiteOperation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.store.Suite().UpdateSuiteOperation(r.Context(), op); err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			s.writeUnavailable(w, err)
+			return
+		}
 		// Another read settled it first; return what it recorded.
 		if op, err = s.store.Suite().ReadSuiteOperation(r.Context(), id); err != nil {
 			s.writeError(w, http.StatusInternalServerError, "Failed to read the suite operation")
