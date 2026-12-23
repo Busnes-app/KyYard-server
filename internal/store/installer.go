@@ -302,6 +302,15 @@ func (s *SQLStore) ApplyInstallerDirectory(ctx context.Context, issuer, subject,
 		return err
 	}
 	if errors.Is(err, ErrForbidden) || errors.Is(err, sql.ErrNoRows) {
+		// An account of this identity (its ID is made from issuer and subject) was assigned once: its
+		// record, or its entry in the setup, is lost, not the event wrong.
+		var accounts int
+		if err := tx.QueryRowContext(ctx, s.rebind("SELECT COUNT(*) FROM users WHERE id=? AND sso_provider=?"), id, InstallerProvider).Scan(&accounts); err != nil {
+			return err
+		}
+		if accounts > 0 {
+			return directoryState("identity binding")
+		}
 		return refuseDirectory("directory identity is not assigned")
 	}
 	if err != nil {
