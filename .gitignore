@@ -40,3 +40,21 @@ kyyard-agent
 
 # Generated mdBook manual
 /docs/book/
+
+# Local scratch, artifacts, and agent worktrees
+.claude/worktrees/
+.artifacts/
+core
+core.[0-9]*
+*.bak
+*.bak-*
+*.orig
+*.rej
+*.patch
+*.tmp
+*.swp
+*.swo
+*.xcf
+Thumbs.db
+playwright-report/
+test-results/
